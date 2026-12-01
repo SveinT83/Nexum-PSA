@@ -9,7 +9,9 @@ use App\Modules\Email\Services\MailboxAccess;
 use App\Modules\Integration\Support\AgentAccessIdentity;
 use App\Modules\Integration\Support\AgentBusinessCommands;
 use App\Modules\Integration\Support\AgentCustomerRecords;
+use App\Modules\Integration\Support\AgentGrantObject;
 use App\Modules\Integration\Support\AgentManagementTools;
+use App\Modules\Integration\Support\AgentRecordPage;
 use App\Modules\Integration\Support\AgentTicketCommands;
 use App\Modules\Integration\Support\AgentTicketRecords;
 use App\Modules\Integration\Support\AgentToolCatalogue;
@@ -49,7 +51,7 @@ final class AgentAccessController extends Controller
     public function catalogue(Request $request): JsonResponse
     {
         $principal = app(AgentAccessIdentity::class)->require($request, management: true);
-        $allowed = DB::table('mcp_tool_grants')->where('principal_id', $principal->id)->distinct()->pluck('tool');
+        $allowed = AgentAccessIdentity::grants($principal)->distinct()->pluck('tool');
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
             if (in_array($principal->kind, ['employee', 'agent'], true) && $allowed->containsStrict($name) && $this->permitted($request, $principal, $definition['permission'])) {
@@ -68,7 +70,7 @@ final class AgentAccessController extends Controller
         $definition = AgentToolCatalogue::definitions()[$tool] ?? null;
         $caller = app(AgentAccessIdentity::class)->require($request);
         abort_unless($definition && $this->permitted($request, $caller, $definition['permission'])
-            && DB::table('mcp_tool_grants')->where('principal_id', $caller->id)->where('tool', $tool)->exists(), 403);
+            && AgentAccessIdentity::grants($caller)->where('tool', $tool)->exists(), 403);
         $data = $request->validate(['arguments' => ['required', 'array:'.implode(',', array_keys($definition['fields']))],
             'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
         abort_if(array_diff(array_keys($request->all()), ['arguments', 'task_reference']), 422);
@@ -77,6 +79,7 @@ final class AgentAccessController extends Controller
         foreach ($definition['fields'] as $field => $kind) {
             $rules[$field] = [str_ends_with($kind, '?') ? 'sometimes' : 'required', ...match (rtrim($kind, '?')) {
                 'id' => ['integer', 'min:1'], 'cursor' => ['integer', 'min:0'],
+                'query' => ['string', 'min:1', 'max:180'],'direction' => ['in:asc,desc'],
                 'limit' => ['integer', 'between:1,100'], 'note' => ['string', 'max:10000'], 'uuid' => ['uuid'], 'date' => ['date_format:Y-m-d'],
                 'title' => ['string', 'max:180'],'minutes' => ['integer', 'between:1,1440'],
                 'revision' => ['string', 'regex:/\A[0-9a-f]{64}\z/'],'transition' => ['string', 'max:100'],'reason' => ['string', 'max:2000'],
@@ -90,15 +93,16 @@ final class AgentAccessController extends Controller
             $principal = app(AgentAccessIdentity::class)->require($request, true);
             abort_unless($this->permitted($request, $principal, $definition['permission']), 403);
             $client = (int) $args['client_id'];
-            abort_unless(DB::table('mcp_tool_grants')->where('principal_id', $principal->id)
-                ->where('client_id', $client)->where('tool', $tool)->exists(), 403);
+            $field = AgentGrantObject::field($definition);
+            $object = $field !== null && isset($args[$field]) ? (int) $args[$field] : null;
+            abort_unless(AgentAccessIdentity::allows($principal, $tool, $client, $object), 403);
             $ticketId = isset($args['ticket_id']) ? (int) $args['ticket_id'] : null;
             $result = match ($tool) {
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
-                'nexum.tickets.list' => $this->tickets($client, (int) ($args['after'] ?? 0), (int) ($args['limit'] ?? 25)),
+                'nexum.tickets.list' => $this->tickets($client, $args),
                 'nexum.tickets.get' => $this->summary($this->ticket($client, $ticketId)),
                 'nexum.tickets.add_internal_note' => $this->note($principal, $request->user(), $this->ticket($client, $ticketId, true), $args, $correlation, $data['task_reference'] ?? null),
-                'nexum.tickets.note_receipt' => $this->receipt($principal->id, $client, $args['idempotency_key']),
+                'nexum.tickets.note_receipt' => $this->receipt($principal->id, $client, $args['idempotency_key'], $object),
                 'nexum.mail.ticket_delivery_status' => $this->mailStatus($request, $this->ticket($client, $ticketId), (int) $args['communication_id']),
                 'nexum.reports.ticket_status_counts' => $this->ticketReport($client, $args['from'], $args['through']),
                 default => match (true) {
@@ -159,23 +163,25 @@ final class AgentAccessController extends Controller
         return ['client_id' => $client, 'from' => $from, 'through' => $through, 'counts' => $counts->map(fn (Ticket $row): array => ['status_id' => $row->status_id, 'count' => (int) $row->total])->all()];
     }
 
-    private function tickets(int $client, int $after, int $limit): array
+    private function tickets(int $client, array $args): array
     {
-        $rows = Ticket::query()->where('client_id', $client)->where('id', '>', $after)->orderBy('id')->limit($limit + 1)->get();
-        $page = $rows->take($limit);
-        $items = $page->map(function (Ticket $ticket): array {
+        $query = Ticket::query()->where('client_id', $client)->whereHas('workContext', fn ($q) => $q->where('client_id', $client)->where('type', 'client'));
+        if (isset($args['status_id'])) {
+            $query->where('status_id', $args['status_id']);
+        }
+
+        return AgentRecordPage::read($query, ['subject', 'ticket_key'], $args, function (Ticket $ticket): array {
             app(TicketMutationScopeGuard::class)->assertReadable($ticket);
 
             return $this->summary($ticket);
-        })->values()->all();
-
-        return ['items' => $items, 'next_after' => $rows->count() > $limit ? $page->last()->id : null];
+        });
     }
 
-    private function receipt(string $principal, int $client, string $key): array
+    private function receipt(string $principal, int $client, string $key, ?int $scope): array
     {
         $record = DB::table('mcp_operation_receipts')->where('principal_id', $principal)
-            ->where('tool', 'nexum.tickets.add_internal_note')->where('client_id', $client)->where('idempotency_key', strtolower($key))->first();
+            ->where('tool', 'nexum.tickets.add_internal_note')->where('client_id', $client)->where('idempotency_key', strtolower($key))
+            ->when($scope !== null, fn ($query) => $query->where('scope_object_id', $scope))->first();
 
         return $record ? json_decode($record->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
     }
@@ -201,7 +207,7 @@ final class AgentAccessController extends Controller
             'note_id' => $stored['message']->id, 'client_id' => $ticket->client_id, 'correlation_id' => $correlation];
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id,
             'tool' => 'nexum.tickets.add_internal_note', 'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $ticket->client_id,
-            'result' => json_encode($result, JSON_THROW_ON_ERROR), 'correlation_id' => $correlation, 'task_reference' => $task,
+            'result' => json_encode($result, JSON_THROW_ON_ERROR), 'correlation_id' => $correlation, 'task_reference' => $task, 'scope_object_id' => $ticket->id,
             'created_at' => now(), 'updated_at' => now()]);
 
         return $result;

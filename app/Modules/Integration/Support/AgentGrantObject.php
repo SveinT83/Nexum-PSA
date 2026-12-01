@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Modules\Integration\Support;
+
+use App\Models\Core\User;
+use App\Modules\Task\Models\Task;
+use App\Modules\Task\Services\TaskApiScope;
+use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Services\TicketMutationScopeGuard;
+
+final class AgentGrantObject
+{
+    public static function field(array $definition): ?string
+    {
+        foreach (['ticket_id', 'task_id', 'record_id', 'scope_id'] as $field) {
+            if (isset($definition['fields'][$field])) {
+                return $field;
+            }
+        }
+
+        return null;
+    }
+
+    public static function validate(string $tool, int $client, int $id, User $target): void
+    {
+        $definition = AgentToolCatalogue::definitions()[$tool];
+        match (self::field($definition)) {
+            'ticket_id' => app(TicketMutationScopeGuard::class)->assert(Ticket::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id)),
+            'task_id' => app(TaskApiScope::class)->assert(Task::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id), $target),
+            'record_id' => AgentCustomerRecords::read($tool, ['client_id' => $client, 'record_id' => $id], $target),
+            default => abort(422),
+        };
+    }
+
+    public static function receipt(string $name): string
+    {
+        return $name === 'nexum.tickets.add_internal_note' ? 'nexum.tickets.note_receipt' : $name.'_receipt';
+    }
+}

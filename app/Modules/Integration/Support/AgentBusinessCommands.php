@@ -32,7 +32,7 @@ final class AgentBusinessCommands
             $result[$name]['write'] = true;
             $result[$name.'_receipt'] = ['permission' => $command['permission'], 'pack' => $command['pack'],
                 'description' => 'Read the committed Nexum receipt for '.$name.' under the current identity, customer and idempotency key.',
-                'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid']];
+                'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid'] + (AgentGrantObject::field($command) ? ['scope_id' => 'id?'] : [])];
         }
 
         return $result;
@@ -48,7 +48,7 @@ final class AgentBusinessCommands
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
         if ($reading) {
-            return $receipt && (int) $receipt->client_id === $client ? json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
+            return $receipt && (int) $receipt->client_id === $client && (! isset($args['scope_id']) || (int) $receipt->scope_object_id === (int) $args['scope_id']) ? json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
         }
         unset($args['idempotency_key']);
         ksort($args);
@@ -95,7 +95,7 @@ final class AgentBusinessCommands
             'tool' => $operation, 'correlation_id' => $correlation];
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
-            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'created_at' => now(), 'updated_at' => now()]);
+            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
 
         return $result;
     }

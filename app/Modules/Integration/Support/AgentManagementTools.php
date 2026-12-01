@@ -17,9 +17,9 @@ final class AgentManagementTools
 
         return [
             'nexum.access.packages' => ['Read available role packages and their tool permissions.', []],
-            'nexum.access.request' => ['Request a grant or revocation for a role package on one customer. Reuse the same request UUID on retry.',
+            'nexum.access.request' => ['Request a grant or revocation on one customer. To limit it to one object, specify tool_name and object_id together. A scoped write includes its receipt. Reuse the same request UUID on retry.',
                 ['request_id' => $uuid, 'target_id' => $uuid, 'package' => ['type' => 'string', 'maxLength' => 48], 'client_id' => ['type' => 'integer', 'minimum' => 1],
-                    'operation' => ['type' => 'string', 'enum' => ['grant', 'revoke']]]],
+                    'operation' => ['type' => 'string', 'enum' => ['grant', 'revoke']], 'tool_name' => ['type' => 'string', 'maxLength' => 120], 'object_id' => ['type' => 'integer', 'minimum' => 1]]],
             'nexum.access.status' => ['Read an access request, its immutable tool snapshot and assignment receipt.', ['request_id' => $uuid]],
             'nexum.access.approve' => ['Approve the recorded target, customer and package as an independent authorized approver.', ['request_id' => $uuid]],
             'nexum.access.apply' => ['Execute an already approved assignment or revocation as the provisioning service.', ['request_id' => $uuid]],
@@ -49,7 +49,7 @@ final class AgentManagementTools
     public static function contract(string $name, string $description, array $fields): array
     {
         return ['name' => $name, 'description' => $description, 'inputSchema' => ['type' => 'object', 'properties' => (object) $fields,
-            'required' => array_values(array_diff(array_keys($fields), ['after'])), 'additionalProperties' => false], 'annotations' => ['readOnlyHint' => in_array($name, ['nexum.access.packages', 'nexum.access.status', 'nexum.access.identities', 'nexum.access.assignments'], true),
+            'required' => array_values(array_diff(array_keys($fields), ['after', 'tool_name', 'object_id'])), 'additionalProperties' => false], 'annotations' => ['readOnlyHint' => in_array($name, ['nexum.access.packages', 'nexum.access.status', 'nexum.access.identities', 'nexum.access.assignments'], true),
                 'destructiveHint' => $name === 'nexum.access.apply', 'idempotentHint' => true, 'openWorldHint' => false]];
     }
 

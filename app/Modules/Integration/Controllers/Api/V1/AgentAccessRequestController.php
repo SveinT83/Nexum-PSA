@@ -4,6 +4,7 @@ namespace App\Modules\Integration\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Integration\Support\AgentAccessIdentity;
+use App\Modules\Integration\Support\AgentGrantObject;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,8 +42,9 @@ final class AgentAccessRequestController extends Controller
         $query = DB::table('mcp_principals')->where('organization_id', $who->organization_id)->where('environment', $who->environment);
         if ($assignments) {
             $args = $request->validate(['target_id' => ['required', 'uuid'], 'after' => ['sometimes', 'integer', 'min:0']]);
-            abort_unless($query->where('id', $args['target_id'])->exists(), 404);
-            $query = DB::table('mcp_tool_grants')->where('principal_id', $args['target_id'])->select(['id', 'client_id', 'tool']);
+            $target = $query->where('id', $args['target_id'])->first();
+            abort_unless($target, 404);
+            $query = AgentAccessIdentity::grants($target)->select(['id', 'client_id', 'tool', 'department', 'object_id']);
         } else {
             $args = $request->validate(['after' => ['sometimes', 'uuid']]);
             $query->select(['id', 'user_id', 'kind', 'department', 'disabled_at', 'expires_at']);
@@ -59,18 +61,31 @@ final class AgentAccessRequestController extends Controller
     private function storeRequest(Request $request): JsonResponse
     {
         $input = $request->validate(['request_id' => ['required', 'uuid'], 'target_id' => ['required', 'uuid'], 'package' => ['required', 'string', 'max:48'],
-            'client_id' => ['required', 'integer', 'min:1'], 'operation' => ['required', 'in:grant,revoke']]);
+            'client_id' => ['required', 'integer', 'min:1'], 'operation' => ['required', 'in:grant,revoke'],
+            'tool_name' => ['required_with:object_id', 'string', 'max:120'], 'object_id' => ['required_with:tool_name', 'integer', 'min:1']]);
+        abort_if(isset($input['tool_name']) !== isset($input['object_id']), 422);
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
         $result = DB::transaction(function () use ($request, $input): stdClass {
             $who = $this->identities->require($request, true, true);
             abort_unless(in_array($who->kind, ['employee', 'agent'], true) && $request->user()->checkPermissionTo('integration.mcp.request', 'web'), 403);
             $tools = array_keys(array_filter(AgentToolCatalogue::definitions(), fn (array $tool): bool => $tool['pack'] === $input['package']));
+            if (isset($input['tool_name'])) {
+                $name = $input['tool_name'];
+                abort_unless(in_array($name, $tools, true), 422);
+                $definition = AgentToolCatalogue::definitions()[$name];
+                abort_unless(in_array(AgentGrantObject::field($definition), ['ticket_id', 'task_id', 'record_id'], true), 422);
+                $tools = [$name];
+                $receipt = AgentGrantObject::receipt($name);
+                if (isset(AgentToolCatalogue::definitions()[$receipt])) {
+                    $tools[] = $receipt;
+                }
+            }
             sort($tools);
             abort_unless($tools, 422);
             $target = DB::table('mcp_principals')->where('id', $input['target_id'])->where('organization_id', $who->organization_id)
                 ->where('environment', $who->environment)->whereIn('kind', ['employee', 'agent'])->whereNull('disabled_at')->where('expires_at', '>', now())->first();
             abort_unless($target, 404);
-            $values = ['requester_id' => $who->id, 'target_id' => $target->id, 'package' => $input['package'], 'client_id' => (int) $input['client_id'], 'operation' => $input['operation']];
+            $values = ['requester_id' => $who->id, 'target_id' => $target->id, 'target_department' => $target->department, 'target_tool' => $input['tool_name'] ?? null, 'object_id' => (int) ($input['object_id'] ?? 0), 'package' => $input['package'], 'client_id' => (int) $input['client_id'], 'operation' => $input['operation']];
             $existing = DB::table('mcp_access_requests')->where('id', $input['request_id'])->first();
             if ($existing) {
                 abort_unless($existing->requester_id === $who->id, 404);
@@ -118,16 +133,19 @@ final class AgentAccessRequestController extends Controller
             abort_unless($row->status === ($approving ? 'requested' : 'approved') && now()->lt($row->expires_at), 409);
             $target = DB::table('mcp_principals')->where('id', $row->target_id)->where('organization_id', $who->organization_id)
                 ->where('environment', $who->environment)->whereNull('disabled_at')->where('expires_at', '>', now())->lockForUpdate()->first();
-            abort_unless($target && in_array($target->kind, ['employee', 'agent'], true), 409);
+            abort_unless($target && $target->department === $row->target_department && in_array($target->kind, ['employee', 'agent'], true), 409);
             $update = ['status' => 'approved', 'approver_id' => $who->id];
             if (! $approving) {
                 abort_if($who->id === $row->approver_id, 403);
                 $snapshot = json_decode($row->tools, true, flags: JSON_THROW_ON_ERROR);
+                if ($row->target_tool && $row->operation === 'grant') {
+                    AgentGrantObject::validate($row->target_tool, (int) $row->client_id, (int) $row->object_id, \App\Models\Core\User::query()->findOrFail($target->user_id));
+                }
                 foreach ($snapshot as $tool) {
                     abort_unless((AgentToolCatalogue::definitions()[$tool]['pack'] ?? null) === $row->package, 409);
-                    $where = ['principal_id' => $target->id, 'client_id' => $row->client_id, 'tool' => $tool];
+                    $where = ['principal_id' => $target->id, 'client_id' => $row->client_id, 'tool' => $tool, 'object_id' => $row->object_id];
                     if ($row->operation === 'grant') {
-                        DB::table('mcp_tool_grants')->insertOrIgnore($where);
+                        DB::table('mcp_tool_grants')->updateOrInsert($where, ['department' => $target->department]);
                     } else {
                         DB::table('mcp_tool_grants')->where($where)->delete();
                     }

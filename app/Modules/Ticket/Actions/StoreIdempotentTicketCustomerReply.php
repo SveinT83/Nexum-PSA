@@ -36,8 +36,7 @@ class StoreIdempotentTicketCustomerReply
         $principal = app(\App\Modules\Integration\Support\AgentAccessIdentity::class)->require($request);
         $actor = $request->user();
         abort_unless($principal->kind === 'agent' && $actor->checkPermissionTo('ticket.reply_customer', 'web')
-            && \Illuminate\Support\Facades\DB::table('mcp_tool_grants')->where('principal_id', $principal->id)
-                ->where('client_id', $ticket->client_id)->where('tool', 'nexum.tickets.reply')->exists(), 403);
+            && \App\Modules\Integration\Support\AgentAccessIdentity::allows($principal, 'nexum.tickets.reply', $ticket->client_id, $ticket->id), 403);
 
         return $this->store($ticket, $data, $actor, $request);
     }

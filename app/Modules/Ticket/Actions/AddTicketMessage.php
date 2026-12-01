@@ -31,8 +31,7 @@ class AddTicketMessage
             abort_unless($managedSystemActor && $actor->is($boundReply->user()) && $identity->kind === 'agent'
                 && ($data['type'] ?? null) === 'customer_reply' && ($data['visibility'] ?? null) === 'public'
                 && $actor->checkPermissionTo('ticket.reply_customer', 'web')
-                && \Illuminate\Support\Facades\DB::table('mcp_tool_grants')->where('principal_id', $identity->id)
-                    ->where('client_id', $ticket->client_id)->where('tool', 'nexum.tickets.reply')->exists(), 403);
+                && \App\Modules\Integration\Support\AgentAccessIdentity::allows($identity, 'nexum.tickets.reply', $ticket->client_id, $ticket->id), 403);
             $data['_suppress_assignment_claim'] = true;
         } elseif ($managedSystemActor) {
             // A managed actor is never presented as a technician and cannot

@@ -31,14 +31,20 @@ final class AgentCustomerRecords
         'orders' => [EconomyOrder::class, null, 'economy.order_manage', 'finance', 'economic orders', ['id', 'order_number', 'period_start', 'period_end', 'status', 'subtotal_ex_vat', 'vat_amount', 'total_inc_vat']],
     ];
 
+    private const SEARCH = [
+        'sites' => ['name', 'city'], 'contacts' => ['name'], 'opportunities' => ['title', 'opportunity_key'],
+        'sales_activities' => ['subject'], 'quotes' => ['quote_key'], 'contracts' => ['approval_status'],
+        'tasks' => ['title'], 'assets' => ['name', 'type'], 'orders' => ['order_number'],
+    ];
+
     public static function definitions(): array
     {
         $definitions = [];
         foreach (self::RECORDS as $key => [$model,$relation,$permission,$pack,$label,$columns]) {
             $base = ['permission' => $permission, 'pack' => $pack];
             $definitions['nexum.'.$key.'.list'] = $base + [
-                'description' => "List {$label} for one granted customer in ascending ID order. Supply next_after as after for the next page.",
-                'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
+                'description' => "List {$label} for one granted customer. Search literally in ".implode(', ', self::SEARCH[$key]).'. Sort by ID using direction. Keep the same filters and supply next_after as after on the next page.',
+                'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']];
             $definitions['nexum.'.$key.'.get'] = $base + [
                 'description' => "Read a single record from {$label} by customer and record ID.",
                 'fields' => ['client_id' => 'id', 'record_id' => 'id']];
@@ -71,10 +77,7 @@ final class AgentCustomerRecords
         if ($action === 'get') {
             return $project($query->findOrFail((int) $args['record_id']));
         }
-        $limit = (int) ($args['limit'] ?? 25);
-        $rows = $query->where('id', '>', (int) ($args['after'] ?? 0))->orderBy('id')->limit($limit + 1)->get();
-        $page = $rows->take($limit);
 
-        return ['items' => $page->map($project)->values()->all(), 'next_after' => $rows->count() > $limit ? $page->last()->id : null];
+        return AgentRecordPage::read($query, self::SEARCH[$key], $args, $project);
     }
 }

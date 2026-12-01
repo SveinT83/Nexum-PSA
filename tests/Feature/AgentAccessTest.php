@@ -25,29 +25,34 @@ final class AgentAccessTest extends TestCase
         $id = (string) Str::uuid();
         config(['agent-access.organization_id' => $org, 'agent-access.environment' => 'test']);
         $employee = User::factory()->create(['status' => User::STATUS_ACTIVE]);
-        $permission = Permission::findOrCreate('client.view','web');
+        $permission = Permission::findOrCreate('client.view', 'web');
         $employee->givePermissionTo($permission);
         $customer = Client::factory()->create();
-        $token = $employee->createToken('fixture employee',['nexum.mcp.use'],now()->addHour());
-        DB::table('mcp_principals')->insert(['id'=>$id,'kind'=>'employee','organization_id'=>$org,'environment'=>'test','user_id'=>$employee->id,
-            'personal_access_token_id'=>$token->accessToken->id,'expires_at'=>now()->addHour()]);
-        DB::table('mcp_tool_grants')->insert(['principal_id'=>$id,'client_id'=>$customer->id,'tool'=>'nexum.clients.get']);
-        $headers=['Authorization'=>'Bearer '.$token->plainTextToken,'X-Nexum-Principal'=>$id,'X-Nexum-Expected-Kind'=>'employee','X-Nexum-Expected-User'=>(string)$employee->id,'X-Correlation-ID'=>(string)Str::uuid()];
-        $read = function(array $headers) use ($customer) {
+        $token = $employee->createToken('fixture employee', ['nexum.mcp.use'], now()->addHour());
+        DB::table('mcp_principals')->insert(['id' => $id, 'kind' => 'employee', 'organization_id' => $org, 'environment' => 'test', 'user_id' => $employee->id,
+            'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
+        DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id, 'tool' => 'nexum.clients.get']);
+        $headers = ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Principal' => $id, 'X-Nexum-Expected-Kind' => 'employee', 'X-Nexum-Expected-User' => (string) $employee->id, 'X-Correlation-ID' => (string) Str::uuid()];
+        $read = function (array $headers) use ($customer) {
             Auth::forgetGuards();
-            return $this->postJson('/api/v1/agent-access/tools/nexum.clients.get',['arguments'=>['client_id'=>$customer->id]],$headers);
+
+            return $this->postJson('/api/v1/agent-access/tools/nexum.clients.get', ['arguments' => ['client_id' => $customer->id]], $headers);
         };
-        $read($headers)->assertOk()->assertJsonPath('id',$customer->id);
-        $read(array_merge($headers,['X-Nexum-Expected-Kind'=>'agent']))->assertForbidden();
-        $other = User::factory()->create()->createToken('other',['*'],now()->addHour());
-        $read(array_merge($headers,['Authorization'=>'Bearer '.$other->plainTextToken]))->assertForbidden();
+        $read($headers)->assertOk()->assertJsonPath('id', $customer->id);
+        DB::table('mcp_principals')->where('id', $id)->update(['department' => 'support']);
+        $read($headers)->assertForbidden();
+        DB::table('mcp_tool_grants')->where('principal_id', $id)->update(['department' => 'support']);
+        $read($headers)->assertOk();
+        $read(array_merge($headers, ['X-Nexum-Expected-Kind' => 'agent']))->assertForbidden();
+        $other = User::factory()->create()->createToken('other', ['*'], now()->addHour());
+        $read(array_merge($headers, ['Authorization' => 'Bearer '.$other->plainTextToken]))->assertForbidden();
         $employee->revokePermissionTo($permission);
         $read($headers)->assertForbidden();
         $employee->givePermissionTo($permission);
-        config(['agent-access.organization_id'=>(string)Str::uuid()]);
+        config(['agent-access.organization_id' => (string) Str::uuid()]);
         $read($headers)->assertForbidden();
-        config(['agent-access.organization_id'=>$org]);
-        $token->accessToken->forceFill(['expires_at'=>now()->subMinute()])->save();
+        config(['agent-access.organization_id' => $org]);
+        $token->accessToken->forceFill(['expires_at' => now()->subMinute()])->save();
         $read($headers)->assertUnauthorized();
     }
 
@@ -105,6 +110,22 @@ final class AgentAccessTest extends TestCase
             $this->assertSame($operation === 'grant', in_array('nexum.tickets.get', array_column($list, 'tool'), true));
         }
         Auth::forgetGuards();
+        $owner = User::factory()->create();
+        $chosen = app(StoreTicket::class)->handle(['client_id' => $customer->id, 'subject' => 'Granted record'], $owner);
+        $sibling = app(StoreTicket::class)->handle(['client_id' => $customer->id, 'subject' => 'Other same-customer record'], $owner);
+        $scoped = ['request_id' => (string) Str::uuid(), 'target_id' => $target['X-Nexum-Principal'], 'package' => 'service', 'client_id' => $customer->id, 'operation' => 'grant', 'object_id' => $chosen->id, 'tool_name' => 'nexum.tickets.get'];
+        $invoke($requester, 'request', $scoped)->assertOk();
+        $invoke($requester, 'request', array_merge($scoped, ['object_id' => $sibling->id]))->assertConflict();
+        $ref = ['request_id' => $scoped['request_id']];
+        $invoke($approver, 'approve', $ref)->assertOk();
+        $invoke($executor, 'apply', $ref)->assertOk();
+        $read = function (int $ticket) use ($target, $customer) {
+            Auth::forgetGuards();
+
+            return $this->postJson('/api/v1/agent-access/tools/nexum.tickets.get', ['arguments' => ['client_id' => $customer->id, 'ticket_id' => $ticket]], $target);
+        };
+        $read($chosen->id)->assertOk();
+        $read($sibling->id)->assertForbidden();
         $this->getJson('/api/v1/agent-access/readiness')->assertOk()->assertJsonPath('ready', true);
         config(['agent-access.environment' => null]);
         $this->getJson('/api/v1/agent-access/readiness')->assertServiceUnavailable();
@@ -140,6 +161,9 @@ final class AgentAccessTest extends TestCase
         $post('nexum.tickets.list', ['client_id' => $client->id])->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $ticket->id);
         $post('nexum.tickets.get', ['client_id' => $client->id, 'ticket_id' => $elsewhere->id])->assertNotFound();
         $post('nexum.tickets.list', ['client_id' => $other->id])->assertForbidden();
+        $post('nexum.tickets.list', ['client_id' => $client->id, 'q' => 'Fixture B'])->assertOk()->assertJsonCount(0, 'items');
+        $post('nexum.tickets.list', ['client_id' => $client->id, 'q' => '%'])->assertOk()->assertJsonCount(0, 'items');
+        $post('nexum.tickets.list', ['client_id' => $client->id, 'q' => 'Fixture A', 'direction' => 'desc', 'limit' => 1])->assertOk()->assertJsonPath('items.0.id', $ticket->id);
         $post('nexum.tickets.get', ['client_id' => $client->id, 'ticket_id' => $ticket->id, 'actor_id' => $owner->id])->assertUnprocessable();
         $key = (string) Str::uuid();
         $args = ['client_id' => $client->id, 'ticket_id' => $ticket->id, 'idempotency_key' => $key, 'body' => 'Controlled note'];
@@ -159,6 +183,11 @@ final class AgentAccessTest extends TestCase
         $otherSite = ClientSite::factory()->create(['client_id' => $other->id]);
         $post('nexum.sites.get', ['client_id' => $client->id, 'record_id' => $site->id])->assertOk()->assertJsonPath('id', $site->id);
         $post('nexum.sites.get', ['client_id' => $client->id, 'record_id' => $otherSite->id])->assertNotFound();
+        $nextSite = ClientSite::factory()->create(['client_id' => $client->id, 'name' => 'Warehouse 100%']);
+        $post('nexum.sites.list', ['client_id' => $client->id, 'q' => '100%'])->assertOk()->assertJsonPath('items.0.id', $nextSite->id);
+        $firstPage = $post('nexum.sites.list', ['client_id' => $client->id, 'direction' => 'desc', 'limit' => 1])->assertOk()->json();
+        $this->assertSame($nextSite->id, $firstPage['next_after']);
+        $post('nexum.sites.list', ['client_id' => $client->id, 'direction' => 'desc', 'limit' => 1, 'after' => $firstPage['next_after']])->assertOk()->assertJsonPath('items.0.id', $site->id);
         foreach (['sites', 'contacts', 'opportunities', 'quotes', 'sales_activities', 'contracts', 'orders', 'assets', 'tasks'] as $kind) {
             $post('nexum.'.$kind.'.list', ['client_id' => $client->id])->assertOk()->assertJsonStructure(['items', 'next_after']);
             $post('nexum.'.$kind.'.list', ['client_id' => $other->id])->assertForbidden();
@@ -201,6 +230,9 @@ final class AgentAccessTest extends TestCase
         $closed = $post('nexum.tickets.close', $close)->assertOk()->json();
         $post('nexum.tickets.close', $close)->assertExactJson($closed);
         $post('nexum.tickets.close_receipt', ['client_id' => $client->id, 'idempotency_key' => $close['idempotency_key']])->assertExactJson($closed);
+        DB::table('mcp_tool_grants')->where('principal_id', $principal)->whereIn('tool', ['nexum.tickets.add_internal_note', 'nexum.tickets.note_receipt'])->update(['object_id' => $ticket->id]);
+        $post('nexum.tickets.note_receipt', ['client_id' => $client->id, 'idempotency_key' => $key])->assertForbidden();
+        $post('nexum.tickets.note_receipt', ['client_id' => $client->id, 'scope_id' => $ticket->id, 'idempotency_key' => $key])->assertExactJson($first);
         DB::table('mcp_principals')->where('id', $principal)->update(['disabled_at' => now()]);
         $post('nexum.tickets.add_internal_note', $args)->assertForbidden();
     }

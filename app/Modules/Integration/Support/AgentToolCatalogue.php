@@ -9,10 +9,10 @@ final class AgentToolCatalogue
     {
         return [
             'nexum.clients.get' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Read the named customer and customer number for one granted customer.', 'fields' => ['client_id' => 'id']],
-            'nexum.tickets.list' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'List current tickets for one granted customer in ascending ID order. Use next_after for the next page.', 'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']],
+            'nexum.tickets.list' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Search by literal subject or ticket key within a granted customer. Optionally filter by status and order by ID. Keep filters and direction and use next_after as after for the next page.', 'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?', 'status_id' => 'id?']],
             'nexum.tickets.get' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read the subject, status and key of one ticket belonging to the granted customer.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']],
             'nexum.tickets.add_internal_note' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Add an internal automation note to the indicated ticket. No customer message or notification is sent. Use a UUID idempotency key and keep it for read-back.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'body' => 'note', 'idempotency_key' => 'uuid']],
-            'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed an internal note with this idempotency key for the granted customer.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid']],
+            'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed a note under this key. With an object-specific grant include the ticket ID in scope_id.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid', 'scope_id' => 'id?']],
             'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
         ] + AgentCustomerRecords::definitions() + AgentTicketRecords::definitions() + AgentBusinessCommands::definitions();
@@ -30,6 +30,8 @@ final class AgentToolCatalogue
             $properties[$field] = match (rtrim($kind, '?')) {
                 'id' => ['type' => 'integer', 'minimum' => 1],
                 'cursor' => ['type' => 'integer', 'minimum' => 0],
+                'query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 180],
+                'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
                 'note' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 10000],
                 'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 180],

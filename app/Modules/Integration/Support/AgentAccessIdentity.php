@@ -11,6 +11,17 @@ use stdClass;
 
 final class AgentAccessIdentity
 {
+    public static function grants(stdClass $principal): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('mcp_tool_grants')->where('principal_id', $principal->id)->where('department', $principal->department);
+    }
+
+    public static function allows(stdClass $principal, string $name, int $client, ?int $object): bool
+    {
+        return self::grants($principal)->where('tool', $name)->where('client_id', $client)
+            ->whereIn('object_id', $object === null ? [0] : [0, $object])->exists();
+    }
+
     public function require(Request $request, bool $lock = false, bool $management = false): stdClass
     {
         $actor = $request->user();

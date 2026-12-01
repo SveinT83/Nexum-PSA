@@ -24,8 +24,10 @@ return new class extends Migration
             $table->id();
             $table->foreignUuid('principal_id')->constrained('mcp_principals');
             $table->string('tool', 120);
+            $table->string('department', 128)->nullable();
             $table->foreignId('client_id')->constrained('clients');
-            $table->unique(['principal_id', 'tool', 'client_id']);
+            $table->unsignedBigInteger('object_id')->default(0);
+            $table->unique(['principal_id', 'tool', 'client_id', 'object_id'], 'mcp_grant_scope');
         });
         Schema::create('mcp_access_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -35,6 +37,9 @@ return new class extends Migration
             $table->foreignUuid('executor_id')->nullable()->constrained('mcp_principals');
             $table->foreignId('client_id')->constrained('clients');
             $table->string('package', 48);
+            $table->string('target_department', 128)->nullable();
+            $table->string('target_tool', 120)->nullable();
+            $table->unsignedBigInteger('object_id')->default(0);
             $table->json('tools');
             $table->string('operation', 12);
             $table->string('status', 16);
@@ -47,6 +52,7 @@ return new class extends Migration
             $table->string('tool', 120);
             $table->uuid('idempotency_key');
             $table->string('fingerprint', 64);
+            $table->unsignedBigInteger('scope_object_id')->nullable();
             $table->unsignedBigInteger('client_id');
             $table->json('result');
             $table->uuid('correlation_id');
