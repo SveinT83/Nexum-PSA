@@ -3,6 +3,10 @@
 namespace App\Modules\Integration\Support;
 
 use App\Models\Clients\Client;
+use App\Models\Clients\ClientSite;
+use App\Modules\Clients\Actions\SaveClientSite;
+use App\Modules\Clients\Actions\UpdateClientNotes;
+use App\Modules\Clients\Support\ClientRevision;
 use App\Modules\Sales\Actions\StoreSalesOpportunity;
 use App\Modules\Task\Actions\StoreTask;
 use App\Modules\Task\Controllers\Api\V1\TaskOperationController;
@@ -11,6 +15,7 @@ use App\Modules\Task\Services\TaskApiScope;
 use App\Modules\Ticket\Controllers\Api\V1\TicketController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use stdClass;
 use Symfony\Component\HttpFoundation\InputBag;
@@ -19,7 +24,11 @@ final class AgentBusinessCommands
 {
     public static function definitions(): array
     {
+        $siteFields = ['name' => 'site_text', 'address' => 'site_text?', 'co_address' => 'site_text?', 'zip' => 'postcode?', 'city' => 'locality?', 'county' => 'locality?', 'country' => 'locality?'];
         $commands = [
+            'nexum.clients.update_notes' => ['permission' => 'client.update', 'pack' => 'customers', 'description' => 'Replace this customer’s internal notes using the current revision from clients.notes. Other customer fields are preserved.', 'fields' => ['notes' => 'note', 'expected_revision' => 'revision']],
+            'nexum.sites.create' => ['permission' => 'client.create', 'pack' => 'customers', 'description' => 'Create a local site on the specified customer. The first site becomes the default. This command has no external provisioning effect.', 'fields' => $siteFields],
+            'nexum.sites.update' => ['permission' => 'client.update', 'pack' => 'customers', 'description' => 'Save a customer site name and its supplied address fields. Use the current site revision from sites.get. Omitted fields retain their values.', 'fields' => ['site_id' => 'id', 'expected_revision' => 'revision'] + $siteFields],
             'nexum.opportunities.mark_lost' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Mark this customer opportunity lost using its current revision from opportunities.get. The native Sales action records the loss reason and clears its scheduled sales follow-up.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'lost_reason' => 'sales_note', 'internal_note' => 'sales_note?']],
             'nexum.opportunities.reopen' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Reopen a lost opportunity for this customer in a supported sales status. Supply the current revision from opportunities.get.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'status' => 'reopen_status']],
             'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service', 'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation.', 'fields' => ['subject' => 'title', 'description' => 'note?']],
@@ -64,6 +73,21 @@ final class AgentBusinessCommands
         $customer = Client::query()->findOrFail($client);
         if (isset(AgentTicketCommands::definitions()[$name])) {
             $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
+        } elseif ($name === 'nexum.clients.update_notes') {
+            $object = Client::query()->lockForUpdate()->findOrFail($client);
+            abort_unless(hash_equals(ClientRevision::of($object), $args['expected_revision']), 409);
+            app(UpdateClientNotes::class)->handle($object, $args['notes']);
+        } elseif (in_array($name, ['nexum.sites.create', 'nexum.sites.update'], true)) {
+            $customer = Client::query()->lockForUpdate()->findOrFail($client);
+            $site = isset($args['site_id']) ? $customer->sites()->lockForUpdate()->findOrFail($args['site_id']) : null;
+            if ($site instanceof ClientSite) {
+                abort_unless(hash_equals(ClientRevision::of($site), $args['expected_revision']), 409);
+            }
+            $fields = Validator::make($args, SaveClientSite::rules($customer, $site))->validate();
+            if ($site === null) {
+                $fields['is_default'] = ! $customer->sites()->where('is_default', true)->exists();
+            }
+            $object = app(SaveClientSite::class)->handle($customer, $fields, $site);
         } elseif (isset($args['opportunity_id'])) {
             $opportunity = \App\Modules\Sales\Models\SalesOpportunity::query()->where('client_id', $client)->lockForUpdate()->findOrFail($args['opportunity_id']);
             abort_unless(hash_equals(\App\Modules\Sales\Support\SalesRevision::of($opportunity), $args['expected_revision']), 409);
@@ -104,7 +128,7 @@ final class AgentBusinessCommands
             'tool' => $operation, 'correlation_id' => $correlation];
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
-            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
+            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
 
         return $result;
     }

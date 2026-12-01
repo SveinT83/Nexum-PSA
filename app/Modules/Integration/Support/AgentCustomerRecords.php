@@ -2,11 +2,13 @@
 
 namespace App\Modules\Integration\Support;
 
+use App\Models\Clients\Client;
 use App\Models\Clients\ClientSite;
-use App\Models\Clients\ClientUser;
 use App\Models\Core\User;
 use App\Models\Tech\Work\Assets\Asset;
 use App\Modules\Commercial\Models\Contracts\Contracts;
+use App\Modules\Contact\Models\Contact;
+use App\Modules\Contact\Queries\ContactsForClient;
 use App\Modules\Economy\Models\EconomyOrder;
 use App\Modules\Sales\Models\SalesActivity;
 use App\Modules\Sales\Models\SalesOpportunity;
@@ -21,7 +23,7 @@ final class AgentCustomerRecords
 {
     private const RECORDS = [
         'sites' => [ClientSite::class, null, 'client.view', 'customers', 'customer locations', ['id', 'name', 'city', 'country', 'is_default']],
-        'contacts' => [ClientUser::class, 'site', 'client.view', 'customers', 'customer site contacts', ['id', 'name', 'role', 'active']],
+        'contacts' => [Contact::class, null, 'contact.view', 'customers', 'canonical contacts related to this customer or its sites', ['id', 'display_name', 'organization_name', 'job_title', 'status']],
         'opportunities' => [SalesOpportunity::class, null, 'sales.view', 'sales', 'sales opportunities', ['id', 'opportunity_key', 'title', 'status', 'expected_close_date', 'next_follow_up_at']],
         'sales_activities' => [SalesActivity::class, 'opportunity', 'sales.view', 'sales', 'sales activities', ['id', 'opportunity_id', 'type', 'direction', 'subject', 'created_at']],
         'quotes' => [SalesQuote::class, 'opportunity', 'sales.view', 'sales', 'sales quotes', ['id', 'opportunity_id', 'quote_key', 'status', 'updated_at']],
@@ -32,7 +34,7 @@ final class AgentCustomerRecords
     ];
 
     private const SEARCH = [
-        'sites' => ['name', 'city'], 'contacts' => ['name'], 'opportunities' => ['title', 'opportunity_key'],
+        'sites' => ['name', 'city'], 'contacts' => ['display_name'], 'opportunities' => ['title', 'opportunity_key'],
         'sales_activities' => ['subject'], 'quotes' => ['quote_key'], 'contracts' => ['approval_status'],
         'tasks' => ['title'], 'assets' => ['name', 'type'], 'orders' => ['order_number'],
     ];
@@ -59,7 +61,9 @@ final class AgentCustomerRecords
         [$model,$relation,,,$label,$columns] = self::RECORDS[$key];
         $client = (int) $args['client_id'];
         $query = $model::query();
-        if ($relation !== null) {
+        if ($model === Contact::class) {
+            $query = app(ContactsForClient::class)->query(Client::findOrFail($client));
+        } elseif ($relation !== null) {
             $query->whereHas($relation, fn (Builder $related): Builder => $related->where('client_id', $client));
         } else {
             $query->where('client_id', $client);
@@ -83,6 +87,9 @@ final class AgentCustomerRecords
             $record = $row->only($columns);
             if ($row instanceof SalesOpportunity && $action === 'get') {
                 $record['revision'] = \App\Modules\Sales\Support\SalesRevision::of($row);
+            }
+            if ($row instanceof ClientSite && $action === 'get') {
+                $record += $row->only(['address', 'co_address', 'zip', 'county']) + ['revision' => \App\Modules\Clients\Support\ClientRevision::of($row)];
             }
 
             return $record;

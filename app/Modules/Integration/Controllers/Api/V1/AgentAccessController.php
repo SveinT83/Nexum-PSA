@@ -82,6 +82,7 @@ final class AgentAccessController extends Controller
                 'query' => ['string', 'min:1', 'max:180'],'direction' => ['in:asc,desc'],
                 'limit' => ['integer', 'between:1,100'], 'note' => ['string', 'max:10000'], 'uuid' => ['uuid'], 'date' => ['date_format:Y-m-d'],
                 'title' => ['string', 'max:180'],'minutes' => ['integer', 'between:1,1440'],
+                'site_text' => ['string', 'min:1', 'max:255'], 'locality' => ['string', 'min:1', 'max:100'], 'postcode' => ['string', 'min:1', 'max:20'],
                 'revision' => ['string', 'regex:/\A[0-9a-f]{64}\z/'],'transition' => ['string', 'max:100'],'reason' => ['string', 'max:2000'],
                 'outcome' => ['in:completed,customer_declined,cancelled,no_sale'],
                 'sales_note' => ['string', 'max:4000'], 'reopen_status' => [\Illuminate\Validation\Rule::in(\App\Modules\Sales\Actions\ReopenSalesOpportunity::REOPEN_STATUSES)],
@@ -104,6 +105,7 @@ final class AgentAccessController extends Controller
                 'nexum.clients.list','nexum.leads.list' => $this->clients($principal, $args, $tool),
                 'nexum.leads.get' => app(\App\Modules\Sales\Actions\SalesLeadWorkflow::class)->leadCandidateQuery()->findOrFail($client)->only(['id', 'name', 'client_number', 'lead_temperature', 'sales_category_id']),
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
+                'nexum.clients.notes' => $this->clientNotes($client),
                 'nexum.tickets.list' => $this->tickets($client, $args),
                 'nexum.tickets.get' => $this->summary($this->ticket($client, $ticketId)),
                 'nexum.tickets.add_internal_note' => $this->note($principal, $request->user(), $this->ticket($client, $ticketId, true), $args, $correlation, $data['task_reference'] ?? null),
@@ -124,6 +126,13 @@ final class AgentAccessController extends Controller
         });
 
         return response()->json($result)->header('Cache-Control', 'no-store');
+    }
+
+    private function clientNotes(int $id): array
+    {
+        $client = Client::query()->findOrFail($id);
+
+        return $client->only(['id', 'notes']) + ['revision' => \App\Modules\Clients\Support\ClientRevision::of($client)];
     }
 
     private function permitted(Request $request, stdClass $principal, string $permission): bool

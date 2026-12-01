@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 $dir = realpath(getenv('NEXUM_E2E_DIR') ?: '');
 if (! $dir || ! str_starts_with(basename($dir), 'nexum-mcp-e2e-') || ! is_file($dir.'/test-only')
-    || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== $dir.'/psa.sqlite' || getenv('DB_CONNECTION') !== 'sqlite') {
+    || getenv('APP_ENV') !== 'testing' || ! in_array(getenv('DB_DATABASE'), [$dir.'/psa.sqlite', $dir.'/restore.sqlite'], true) || getenv('DB_CONNECTION') !== 'sqlite') {
     exit(2);
 }
 require dirname(__DIR__, 2).'/vendor/autoload.php';

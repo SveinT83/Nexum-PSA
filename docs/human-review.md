@@ -1,5 +1,14 @@
 # Human Review Register
 
+## HR-2026-12-01-AGENTKONTORET-DIRECT — Customer-scoped direct MCP access
+
+Draft Dev review candidate in [PSA #418](https://github.com/SveinT83/Nexum-PSA/pull/418) and [adapter #4](https://github.com/SveinT83/Nexum-PSA-MPC/pull/4). Isolated tests used synthetic identities and customers. The [feature record](feature-slices/2026-12-01-agentkontoret-access.md) describes the native contract and the [operations runbook](https://github.com/SveinT83/Nexum-PSA-MPC/blob/feat/agentkontoret-direct/docs/AGENTKONTORET.md) covers the adapter.
+
+- [ ] Integration and UserManagement reconcile the canonical Dev changes and exercise the safeguarded identity and credential lifecycle in #417 on approved test accounts.
+- [ ] A named employee connects from ChatGPT using personal SSO and MFA. Verify a permitted customer read, a denied customer read and the matching PSA actor. Verify existing personal connections after the change.
+- [ ] Following TRN-4 attestation and TRN-3 assignment, run a scoped PaperClip task with the installed runner and a distinct machine identity. Check one native record after retry, task correlation and denial after revocation.
+- [ ] Operations checks public discovery, monitoring, alerts, rollback and restore on the approved deployment target. Module owners record outstanding coverage in #419.
+
 ## HR-2026-11-26-COMMERCIAL-MCP - Employee Commercial catalogue connection
 
 Status: In Review. Svein Tore accepted the Dev delivery and explicitly approved Main and production on 26 November. Individual employee connection checks remain open. No database migration. Related: [RFC](rfc/2026-11-26-commercial-dev-mcp.md) and [ADR](adr/2026-11-26-commercial-dev-mcp.md).

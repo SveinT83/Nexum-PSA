@@ -8,6 +8,7 @@ final class AgentToolCatalogue
     public static function definitions(): array
     {
         return [
+            'nexum.clients.notes' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Read one granted customer’s internal notes and their current PSA revision for a conditional update.', 'fields' => ['client_id' => 'id']],
             'nexum.leads.list' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Find eligible leads using the native Sales lead criteria and the active listing grants for this identity. Search the name or customer number. Use next_after for the next page.', 'fields' => ['after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']],
             'nexum.leads.get' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Read the granted customer as an eligible lead, including the current sales category and lead temperature.', 'fields' => ['client_id' => 'id']],
             'nexum.clients.list' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Find customers where this identity has a current grant for this listing. Search literally in the customer name or number. Use next_after for the next page with the same filters and sort direction.', 'fields' => ['after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']],
@@ -38,6 +39,9 @@ final class AgentToolCatalogue
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
                 'note' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 10000],
                 'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 180],
+                'site_text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
+                'locality' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
+                'postcode' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 20],
                 'minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1440],
                 'uuid' => ['type' => 'string', 'format' => 'uuid'],
                 'date' => ['type' => 'string', 'format' => 'date'],

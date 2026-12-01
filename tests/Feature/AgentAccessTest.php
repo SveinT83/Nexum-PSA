@@ -207,6 +207,20 @@ final class AgentAccessTest extends TestCase
         $post('nexum.leads.get', ['client_id' => $client->id])->assertOk()->assertJsonPath('id', $client->id);
         $post('nexum.leads.get', ['client_id' => $other->id])->assertForbidden();
         $otherSite = ClientSite::factory()->create(['client_id' => $other->id]);
+        foreach ([$otherSite, $site, $client] as $relationOwner) {
+            $contact = \App\Modules\Contact\Models\Contact::create(['type' => 'person', 'display_name' => 'MCP contact '.$relationOwner->id, 'status' => 'active']);
+            $contact->relations()->create(['related_type' => $relationOwner->getMorphClass(), 'related_id' => $relationOwner->id, 'relation_type' => 'billing_contact']);
+            $read = $post('nexum.contacts.get', ['client_id' => $client->id, 'record_id' => $contact->id]);
+            if ($relationOwner === $otherSite) {
+                $read->assertNotFound();
+            } else {
+                $read->assertOk()->assertJsonPath('display_name', $contact->display_name)->assertJsonMissingPath('relations');
+            }
+        }
+        $post('nexum.contacts.list', ['client_id' => $client->id, 'q' => 'MCP contact'])->assertOk()->assertJsonCount(2, 'items');
+        $actor->revokePermissionTo('contact.view');
+        $post('nexum.contacts.get', ['client_id' => $client->id, 'record_id' => $contact->id])->assertForbidden();
+        $actor->givePermissionTo('contact.view');
         $otherOwner = \App\Models\Clients\ClientUser::factory()->create(['client_site_id' => $otherSite->id]);
         $assetFields = ['client_id' => $client->id, 'name' => 'Asset fixture', 'type' => 'server'];
         $contexts = app(\App\Modules\WorkContext\Actions\ResolveWorkContext::class);
@@ -227,6 +241,27 @@ final class AgentAccessTest extends TestCase
         $firstPage = $post('nexum.sites.list', ['client_id' => $client->id, 'direction' => 'desc', 'limit' => 1])->assertOk()->json();
         $this->assertSame($nextSite->id, $firstPage['next_after']);
         $post('nexum.sites.list', ['client_id' => $client->id, 'direction' => 'desc', 'limit' => 1, 'after' => $firstPage['next_after']])->assertOk()->assertJsonPath('items.0.id', $site->id);
+        $createSite = ['client_id' => $client->id, 'idempotency_key' => (string) Str::uuid(), 'name' => 'Customer branch', 'city' => 'Trondheim'];
+        $createdSite = $post('nexum.sites.create', $createSite)->assertOk()->json();
+        $post('nexum.sites.create', $createSite)->assertExactJson($createdSite);
+        $post('nexum.sites.create_receipt', array_intersect_key($createSite, array_flip(['client_id', 'idempotency_key'])))->assertExactJson($createdSite);
+        $post('nexum.sites.create', array_merge($createSite, ['idempotency_key' => (string) Str::uuid()]))->assertUnprocessable();
+        $readSite = ['client_id' => $client->id, 'record_id' => $createdSite['object_id']];
+        $updateSite = ['client_id' => $client->id, 'site_id' => $createdSite['object_id'], 'idempotency_key' => (string) Str::uuid(), 'name' => 'Renamed branch', 'expected_revision' => $post('nexum.sites.get', $readSite)->assertOk()->json('revision')];
+        $post('nexum.sites.update', array_merge($updateSite, ['site_id' => $otherSite->id]))->assertNotFound();
+        $savedSite = $post('nexum.sites.update', $updateSite)->assertOk()->json();
+        $post('nexum.sites.update', $updateSite)->assertExactJson($savedSite);
+        $post('nexum.sites.update', array_merge($updateSite, ['idempotency_key' => (string) Str::uuid()]))->assertConflict();
+        $post('nexum.sites.get', $readSite)->assertOk()->assertJsonPath('name', 'Renamed branch')->assertJsonPath('city', 'Trondheim');
+        $post('nexum.sites.update_receipt', ['client_id' => $client->id, 'scope_id' => $createdSite['object_id'], 'idempotency_key' => $updateSite['idempotency_key']])->assertExactJson($savedSite);
+        $notes = ['client_id' => $client->id, 'notes' => 'Reviewed customer notes', 'idempotency_key' => (string) Str::uuid(), 'expected_revision' => $post('nexum.clients.notes', ['client_id' => $client->id])->assertOk()->json('revision')];
+        $post('nexum.clients.update_notes', array_merge($notes, ['client_id' => $other->id]))->assertForbidden();
+        $savedNotes = $post('nexum.clients.update_notes', $notes)->assertOk()->json();
+        $post('nexum.clients.update_notes', $notes)->assertExactJson($savedNotes);
+        $post('nexum.clients.update_notes', array_merge($notes, ['idempotency_key' => (string) Str::uuid()]))->assertConflict();
+        $post('nexum.clients.update_notes_receipt', ['client_id' => $client->id, 'idempotency_key' => $notes['idempotency_key']])->assertExactJson($savedNotes);
+        $post('nexum.clients.notes', ['client_id' => $client->id])->assertOk()->assertJsonPath('notes', $notes['notes']);
+        $this->travel(61)->seconds();
         foreach (['sites', 'contacts', 'opportunities', 'quotes', 'sales_activities', 'contracts', 'orders', 'assets', 'tasks'] as $kind) {
             $post('nexum.'.$kind.'.list', ['client_id' => $client->id])->assertOk()->assertJsonStructure(['items', 'next_after']);
             $post('nexum.'.$kind.'.list', ['client_id' => $other->id])->assertForbidden();

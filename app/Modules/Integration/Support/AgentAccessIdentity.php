@@ -26,7 +26,13 @@ final class AgentAccessIdentity
     {
         $actor = $request->user();
         $token = $actor?->currentAccessToken();
-        abort_unless($actor instanceof User && $token instanceof PersonalAccessToken && $token->exists && $token->expires_at?->isFuture(), 403);
+        abort_unless($actor instanceof User && $token instanceof PersonalAccessToken, 403);
+        $token = $token->fresh();
+        $actor = $actor->fresh();
+        abort_unless($actor instanceof User && $token instanceof PersonalAccessToken && $token->expires_at?->isFuture()
+            && $token->tokenable_type === $actor->getMorphClass() && (int) $token->tokenable_id === (int) $actor->id, 403);
+        $actor->withAccessToken($token);
+        $request->setUserResolver(static fn () => $actor);
         $org = config('agent-access.organization_id');
         $env = config('agent-access.environment');
         abort_unless(Str::isUuid($org) && in_array($env, ['test', 'development', 'production'], true), 503);

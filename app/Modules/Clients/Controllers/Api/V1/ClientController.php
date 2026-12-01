@@ -127,7 +127,6 @@ class ClientController extends Controller
                     return ['state' => 'selection_required'];
                 }
 
-
                 try {
                     $client = $createClient->handle(array_filter([
                         'tripletex_site' => $this->tripletexSitePayload($request),
@@ -161,6 +160,7 @@ class ClientController extends Controller
                     if (! $discovery->allowed($request)) {
                         throw $existing;
                     }
+
                     return ['client_id' => $existing->clientId, 'state' => 'use_existing'];
                 }
 
@@ -191,6 +191,7 @@ class ClientController extends Controller
         $client = Client::query()->findOrFail($result['client_id']);
         if (($result['state'] ?? null) === 'use_existing') {
             abort_unless($discovery->allowed($request), 403);
+
             return (new ClientResource($client->load('sites')))->additional([
                 'state' => 'use_existing', 'registration_applied' => false,
                 'operation_id' => $result['operation_id'], 'replayed' => $result['replayed'],
@@ -374,25 +375,7 @@ class ClientController extends Controller
         \App\Modules\Clients\Support\ClientInput::allowed($request, ['name', 'address', 'co_address', 'zip', 'city', 'county', 'country', 'is_default', 'custom_fields', 'create_in_rmm']);
         \App\Modules\Clients\Support\ClientInput::fields($request, $site ?? new ClientSite);
 
-        return $request->validate([
-            'create_in_rmm' => [$site ? 'prohibited' : 'sometimes', 'boolean'],
-            'name' => [
-                $site ? 'sometimes' : 'required',
-                'string',
-                'max:255',
-                Rule::unique('client_sites', 'name')
-                    ->where('client_id', $client->id)
-                    ->ignore($site?->id),
-            ],
-            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'co_address' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'zip' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'city' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'county' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'country' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'is_default' => ['sometimes', 'boolean'],
-            'custom_fields' => ['sometimes', 'array'],
-        ]);
+        return $request->validate(\App\Modules\Clients\Actions\SaveClientSite::rules($client, $site));
     }
 
     private function applySiteFilters($query, Request $request): void
