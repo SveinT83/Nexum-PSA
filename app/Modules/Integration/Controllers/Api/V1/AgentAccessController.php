@@ -71,7 +71,7 @@ final class AgentAccessController extends Controller
         $caller = app(AgentAccessIdentity::class)->require($request);
         abort_unless($definition && $this->permitted($request, $caller, $definition['permission'])
             && AgentAccessIdentity::grants($caller)->where('tool', $tool)->exists(), 403);
-        $data = $request->validate(['arguments' => ['required', 'array:'.implode(',', array_keys($definition['fields']))],
+        $data = $request->validate(['arguments' => ['present', 'array:'.implode(',', array_keys($definition['fields']))],
             'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
         abort_if(array_diff(array_keys($request->all()), ['arguments', 'task_reference']), 422);
         $args = $data['arguments'];
@@ -84,6 +84,7 @@ final class AgentAccessController extends Controller
                 'title' => ['string', 'max:180'],'minutes' => ['integer', 'between:1,1440'],
                 'revision' => ['string', 'regex:/\A[0-9a-f]{64}\z/'],'transition' => ['string', 'max:100'],'reason' => ['string', 'max:2000'],
                 'outcome' => ['in:completed,customer_declined,cancelled,no_sale'],
+                'sales_note' => ['string', 'max:4000'], 'reopen_status' => [\Illuminate\Validation\Rule::in(\App\Modules\Sales\Actions\ReopenSalesOpportunity::REOPEN_STATUSES)],
             }];
         }
         Validator::make($args, $rules)->validate();
@@ -92,12 +93,16 @@ final class AgentAccessController extends Controller
         $result = DB::transaction(function () use ($request, $tool, $definition, $args, $data, $correlation): array {
             $principal = app(AgentAccessIdentity::class)->require($request, true);
             abort_unless($this->permitted($request, $principal, $definition['permission']), 403);
-            $client = (int) $args['client_id'];
+            $client = isset($args['client_id']) ? (int) $args['client_id'] : null;
             $field = AgentGrantObject::field($definition);
             $object = $field !== null && isset($args[$field]) ? (int) $args[$field] : null;
-            abort_unless(AgentAccessIdentity::allows($principal, $tool, $client, $object), 403);
+            if (! in_array($tool, ['nexum.clients.list', 'nexum.leads.list'], true)) {
+                abort_unless($client !== null && AgentAccessIdentity::allows($principal, $tool, $client, $object), 403);
+            }
             $ticketId = isset($args['ticket_id']) ? (int) $args['ticket_id'] : null;
             $result = match ($tool) {
+                'nexum.clients.list','nexum.leads.list' => $this->clients($principal, $args, $tool),
+                'nexum.leads.get' => app(\App\Modules\Sales\Actions\SalesLeadWorkflow::class)->leadCandidateQuery()->findOrFail($client)->only(['id', 'name', 'client_number', 'lead_temperature', 'sales_category_id']),
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
                 'nexum.tickets.list' => $this->tickets($client, $args),
                 'nexum.tickets.get' => $this->summary($this->ticket($client, $ticketId)),
@@ -137,6 +142,15 @@ final class AgentAccessController extends Controller
         app(TicketMutationScopeGuard::class)->assert($ticket);
 
         return $ticket;
+    }
+
+    private function clients(stdClass $principal, array $args, string $tool): array
+    {
+        $grantedCustomers = AgentAccessIdentity::grants($principal)->where('tool', $tool)->where('object_id', 0)->select('client_id');
+        $query = $tool === 'nexum.leads.list' ? app(\App\Modules\Sales\Actions\SalesLeadWorkflow::class)->leadCandidateQuery() : Client::query();
+        $query->select(['id', 'name', 'client_number'])->whereIn('id', $grantedCustomers);
+
+        return AgentRecordPage::read($query, ['name', 'client_number'], $args, static fn (Client $client): array => $client->only(['id', 'name', 'client_number']));
     }
 
     private function summary(Ticket $ticket): array

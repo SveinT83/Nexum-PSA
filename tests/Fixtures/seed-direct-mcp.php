@@ -34,4 +34,15 @@ foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt'] as $name) {
     DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id, 'tool' => $name]);
 }
 file_put_contents($dir.'/native-bearer', $token->plainTextToken);
+if (getenv('NEXUM_E2E_KEYCLOAK')) {
+    $employeeId = (string) Str::uuid();
+    $employee = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+    $employee->givePermissionTo(Permission::findOrCreate('client.view', 'web'));
+    $personal = $employee->createToken('disposable-personal', ['nexum.mcp.use'], now()->addMinutes(10));
+    DB::table('mcp_principals')->insert(['id' => $employeeId, 'user_id' => $employee->id, 'kind' => 'employee', 'personal_access_token_id' => $personal->accessToken->id,
+        'organization_id' => config('agent-access.organization_id'), 'environment' => 'test', 'expires_at' => now()->addMinutes(10)]);
+    DB::table('mcp_tool_grants')->insert(['principal_id' => $employeeId, 'client_id' => $customer->id, 'tool' => 'nexum.clients.get']);
+    file_put_contents($dir.'/employee-bearer', $personal->plainTextToken);
+    file_put_contents($dir.'/employee-fixture.json', json_encode(['id' => $employeeId, 'user' => $employee->id], JSON_THROW_ON_ERROR));
+}
 file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id, 'other' => $other->id], JSON_THROW_ON_ERROR));

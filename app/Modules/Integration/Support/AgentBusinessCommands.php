@@ -20,6 +20,8 @@ final class AgentBusinessCommands
     public static function definitions(): array
     {
         $commands = [
+            'nexum.opportunities.mark_lost' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Mark this customer opportunity lost using its current revision from opportunities.get. The native Sales action records the loss reason and clears its scheduled sales follow-up.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'lost_reason' => 'sales_note', 'internal_note' => 'sales_note?']],
+            'nexum.opportunities.reopen' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Reopen a lost opportunity for this customer in a supported sales status. Supply the current revision from opportunities.get.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'status' => 'reopen_status']],
             'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service', 'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation.', 'fields' => ['subject' => 'title', 'description' => 'note?']],
             'nexum.tasks.create' => ['permission' => 'task.create', 'pack' => 'projects', 'description' => 'Create an internal task owned by the granted customer using the native task workflow.', 'fields' => ['title' => 'title', 'description' => 'note?']],
             'nexum.opportunities.create' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Create a sales opportunity for the granted customer and record its initial activity.', 'fields' => ['title' => 'title']],
@@ -62,6 +64,13 @@ final class AgentBusinessCommands
         $customer = Client::query()->findOrFail($client);
         if (isset(AgentTicketCommands::definitions()[$name])) {
             $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
+        } elseif (isset($args['opportunity_id'])) {
+            $opportunity = \App\Modules\Sales\Models\SalesOpportunity::query()->where('client_id', $client)->lockForUpdate()->findOrFail($args['opportunity_id']);
+            abort_unless(hash_equals(\App\Modules\Sales\Support\SalesRevision::of($opportunity), $args['expected_revision']), 409);
+            $object = match ($name) {
+                'nexum.opportunities.mark_lost' => app(\App\Modules\Sales\Actions\MarkSalesOpportunityLost::class)->handle($opportunity, $args['lost_reason'], $args['internal_note'] ?? null, $actor),
+                'nexum.opportunities.reopen' => app(\App\Modules\Sales\Actions\ReopenSalesOpportunity::class)->handle($opportunity, $args['status'], $actor),
+            };
         } elseif ($name === 'nexum.tasks.create') {
             $object = app(StoreTask::class)->handle($args, $actor, $customer);
         } elseif ($name === 'nexum.opportunities.create') {
@@ -95,7 +104,7 @@ final class AgentBusinessCommands
             'tool' => $operation, 'correlation_id' => $correlation];
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
-            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
+            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
 
         return $result;
     }

@@ -12,7 +12,7 @@ final class AgentGrantObject
 {
     public static function field(array $definition): ?string
     {
-        foreach (['ticket_id', 'task_id', 'record_id', 'scope_id'] as $field) {
+        foreach (['ticket_id', 'task_id', 'opportunity_id', 'record_id', 'scope_id'] as $field) {
             if (isset($definition['fields'][$field])) {
                 return $field;
             }
@@ -28,6 +28,7 @@ final class AgentGrantObject
             'ticket_id' => app(TicketMutationScopeGuard::class)->assert(Ticket::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id)),
             'task_id' => app(TaskApiScope::class)->assert(Task::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id), $target),
             'record_id' => AgentCustomerRecords::read($tool, ['client_id' => $client, 'record_id' => $id], $target),
+            'opportunity_id' => \App\Modules\Sales\Models\SalesOpportunity::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id),
             default => abort(422),
         };
     }

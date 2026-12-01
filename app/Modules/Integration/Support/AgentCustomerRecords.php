@@ -67,12 +67,25 @@ final class AgentCustomerRecords
         if ($model === Task::class) {
             $query = app(TaskApiScope::class)->visible($query, $actor);
         }
-        $project = function (Model $row) use ($actor, $columns): array {
+        if ($model === Asset::class) {
+            $query->where(fn (Builder $asset) => $asset->whereNull('work_context_id')
+                ->orWhereHas('workContext', fn (Builder $context) => $context->where('type', 'client')->where('client_id', $client)))
+                ->where(fn (Builder $asset) => $asset->whereNull('site_id')
+                    ->orWhereHas('site', fn (Builder $site) => $site->where('client_id', $client)))
+                ->where(fn (Builder $asset) => $asset->whereNull('user_id')
+                    ->orWhereHas('user.site', fn (Builder $site) => $site->where('client_id', $client)));
+        }
+        $project = function (Model $row) use ($actor, $columns, $action): array {
             if ($row instanceof Task) {
                 app(TaskApiScope::class)->assert($row, $actor);
             }
 
-            return $row->only($columns);
+            $record = $row->only($columns);
+            if ($row instanceof SalesOpportunity && $action === 'get') {
+                $record['revision'] = \App\Modules\Sales\Support\SalesRevision::of($row);
+            }
+
+            return $record;
         };
         if ($action === 'get') {
             return $project($query->findOrFail((int) $args['record_id']));

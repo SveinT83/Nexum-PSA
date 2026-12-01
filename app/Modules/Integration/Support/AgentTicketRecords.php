@@ -2,9 +2,11 @@
 
 namespace App\Modules\Integration\Support;
 
+use App\Modules\Task\Services\TaskApiScope;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Resources\Api\V1\TicketTimeEntryResource;
 use App\Modules\Ticket\Services\TicketWorkflowRuntime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 
@@ -50,12 +52,27 @@ final class AgentTicketRecords
             'nexum.tickets.cost_entries' => $ticket->costEntries(),
             'nexum.tickets.planned_lines' => $ticket->plannedLines(),
         };
+        if ($name === 'nexum.tickets.time_entries') {
+            $actor = $request->user();
+            $query->with('task')->where(function (Builder $entries) use ($actor, $ticket): void {
+                $entries->whereNull('task_id');
+                if ($actor->checkPermissionTo('task.view', 'web')) {
+                    $entries->orWhereHas('task', fn (Builder $tasks): Builder => app(TaskApiScope::class)->visible($tasks, $actor)
+                        ->where('client_id', $ticket->client_id)->where('work_context_id', $ticket->work_context_id)
+                        ->where(fn (Builder $owners) => $owners->where('owner_type', '!=', $ticket->getMorphClass())->orWhere('owner_id', $ticket->id)));
+                }
+            });
+        }
         $limit = (int) ($args['limit'] ?? 25);
         $rows = $query->where('id', '>', (int) ($args['after'] ?? 0))->orderBy('id')->limit($limit + 1)->get();
         $page = $rows->take($limit);
         $columns = self::RECORDS[$name][2];
         $items = $page->map(static function (Model $row) use ($name, $request, $columns): array {
             if ($name === 'nexum.tickets.time_entries') {
+                if ($row->task) {
+                    app(TaskApiScope::class)->assert($row->task, $request->user());
+                }
+
                 return \Illuminate\Support\Arr::only((new TicketTimeEntryResource($row))->resolve($request), $columns);
             }
 

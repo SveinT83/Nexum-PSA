@@ -8,6 +8,9 @@ final class AgentToolCatalogue
     public static function definitions(): array
     {
         return [
+            'nexum.leads.list' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Find eligible leads using the native Sales lead criteria and the active listing grants for this identity. Search the name or customer number. Use next_after for the next page.', 'fields' => ['after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']],
+            'nexum.leads.get' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Read the granted customer as an eligible lead, including the current sales category and lead temperature.', 'fields' => ['client_id' => 'id']],
+            'nexum.clients.list' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Find customers where this identity has a current grant for this listing. Search literally in the customer name or number. Use next_after for the next page with the same filters and sort direction.', 'fields' => ['after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']],
             'nexum.clients.get' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Read the named customer and customer number for one granted customer.', 'fields' => ['client_id' => 'id']],
             'nexum.tickets.list' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Search by literal subject or ticket key within a granted customer. Optionally filter by status and order by ID. Keep filters and direction and use next_after as after for the next page.', 'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?', 'status_id' => 'id?']],
             'nexum.tickets.get' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read the subject, status and key of one ticket belonging to the granted customer.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']],
@@ -41,6 +44,8 @@ final class AgentToolCatalogue
                 'revision' => ['type' => 'string', 'pattern' => '^[0-9a-f]{64}$'],
                 'transition' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
                 'reason' => ['type' => 'string', 'maxLength' => 2000],
+                'sales_note' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 4000],
+                'reopen_status' => ['type' => 'string', 'enum' => \App\Modules\Sales\Actions\ReopenSalesOpportunity::REOPEN_STATUSES],
                 'outcome' => ['type' => 'string', 'enum' => ['completed', 'customer_declined', 'cancelled', 'no_sale']],
             };
         }
@@ -48,6 +53,6 @@ final class AgentToolCatalogue
 
         return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
             'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.close', 'nexum.tickets.transition'], true), 'idempotentHint' => true, 'openWorldHint' => $name === 'nexum.tickets.reply']];
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost'], true), 'idempotentHint' => true, 'openWorldHint' => $name === 'nexum.tickets.reply']];
     }
 }

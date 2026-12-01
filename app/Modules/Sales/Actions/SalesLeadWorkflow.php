@@ -138,7 +138,7 @@ class SalesLeadWorkflow
         return new SalesWorkflowResult('success', 'Lead classification updated.', $lead->id);
     }
 
-    private function leadCandidateQuery()
+    public function leadCandidateQuery(): \Illuminate\Database\Eloquent\Builder
     {
         return Client::query()
             ->whereDoesntHave('contracts', function ($query): void {

@@ -27,12 +27,12 @@ final class AgentAccessRequestController extends Controller
         return response()->json(['packages' => $packages])->header('Cache-Control', 'no-store');
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, bool $deactivation = false): JsonResponse
     {
         $identity = $this->identities->require($request, management: true);
         abort_unless(in_array($identity->kind, ['employee', 'agent'], true) && $request->user()->checkPermissionTo('integration.mcp.request', 'web'), 403);
 
-        return $this->storeRequest($request);
+        return $this->storeRequest($request, $deactivation);
     }
 
     public function inventory(Request $request, bool $assignments): JsonResponse
@@ -58,14 +58,17 @@ final class AgentAccessRequestController extends Controller
         return response()->json(['items' => $items->values(), 'next_after' => $rows->count() > 100 ? $items->last()->id : null])->header('Cache-Control', 'no-store');
     }
 
-    private function storeRequest(Request $request): JsonResponse
+    private function storeRequest(Request $request, bool $deactivation): JsonResponse
     {
-        $input = $request->validate(['request_id' => ['required', 'uuid'], 'target_id' => ['required', 'uuid'], 'package' => ['required', 'string', 'max:48'],
+        $identityFields = ['request_id' => ['required', 'uuid'], 'target_id' => ['required', 'uuid']];
+        $input = $request->validate($identityFields + ($deactivation ? [] : ['package' => ['required', 'string', 'max:48'],
             'client_id' => ['required', 'integer', 'min:1'], 'operation' => ['required', 'in:grant,revoke'],
-            'tool_name' => ['required_with:object_id', 'string', 'max:120'], 'object_id' => ['required_with:tool_name', 'integer', 'min:1']]);
-        abort_if(isset($input['tool_name']) !== isset($input['object_id']), 422);
+            'tool_name' => ['required_with:object_id', 'string', 'max:120'], 'object_id' => ['sometimes', 'integer', 'min:1']]));
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
-        $result = DB::transaction(function () use ($request, $input): stdClass {
+        if ($deactivation) {
+            $input += ['package' => 'access', 'operation' => 'deactivate', 'client_id' => null];
+        }
+        $result = DB::transaction(function () use ($request, $input, $deactivation): stdClass {
             $who = $this->identities->require($request, true, true);
             abort_unless(in_array($who->kind, ['employee', 'agent'], true) && $request->user()->checkPermissionTo('integration.mcp.request', 'web'), 403);
             $tools = array_keys(array_filter(AgentToolCatalogue::definitions(), fn (array $tool): bool => $tool['pack'] === $input['package']));
@@ -73,7 +76,7 @@ final class AgentAccessRequestController extends Controller
                 $name = $input['tool_name'];
                 abort_unless(in_array($name, $tools, true), 422);
                 $definition = AgentToolCatalogue::definitions()[$name];
-                abort_unless(in_array(AgentGrantObject::field($definition), ['ticket_id', 'task_id', 'record_id'], true), 422);
+                abort_if(isset($input['object_id']) && ! in_array(AgentGrantObject::field($definition), ['ticket_id', 'task_id', 'record_id', 'opportunity_id'], true), 422);
                 $tools = [$name];
                 $receipt = AgentGrantObject::receipt($name);
                 if (isset(AgentToolCatalogue::definitions()[$receipt])) {
@@ -81,11 +84,11 @@ final class AgentAccessRequestController extends Controller
                 }
             }
             sort($tools);
-            abort_unless($tools, 422);
+            abort_unless($tools || $deactivation, 422);
             $target = DB::table('mcp_principals')->where('id', $input['target_id'])->where('organization_id', $who->organization_id)
-                ->where('environment', $who->environment)->whereIn('kind', ['employee', 'agent'])->whereNull('disabled_at')->where('expires_at', '>', now())->first();
+                ->where('environment', $who->environment)->whereIn('kind', $deactivation ? ['agent'] : ['employee', 'agent'])->first();
             abort_unless($target, 404);
-            $values = ['requester_id' => $who->id, 'target_id' => $target->id, 'target_department' => $target->department, 'target_tool' => $input['tool_name'] ?? null, 'object_id' => (int) ($input['object_id'] ?? 0), 'package' => $input['package'], 'client_id' => (int) $input['client_id'], 'operation' => $input['operation']];
+            $values = ['requester_id' => $who->id, 'target_id' => $target->id, 'target_department' => $target->department, 'target_tool' => $input['tool_name'] ?? null, 'object_id' => (int) ($input['object_id'] ?? 0), 'package' => $input['package'], 'client_id' => $deactivation ? null : (int) $input['client_id'], 'operation' => $input['operation']];
             $existing = DB::table('mcp_access_requests')->where('id', $input['request_id'])->first();
             if ($existing) {
                 abort_unless($existing->requester_id === $who->id, 404);
@@ -95,7 +98,8 @@ final class AgentAccessRequestController extends Controller
 
                 return $existing;
             }
-            abort_unless(DB::table('clients')->where('id', $input['client_id'])->exists(), 422);
+            abort_unless($target->disabled_at === null && now()->lt($target->expires_at), 404);
+            abort_unless($deactivation || DB::table('clients')->where('id', $input['client_id'])->exists(), 422);
             DB::table('mcp_access_requests')->insert($values + ['id' => $input['request_id'], 'tools' => json_encode($tools, JSON_THROW_ON_ERROR),
                 'status' => 'requested', 'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()]);
 
@@ -137,8 +141,12 @@ final class AgentAccessRequestController extends Controller
             $update = ['status' => 'approved', 'approver_id' => $who->id];
             if (! $approving) {
                 abort_if($who->id === $row->approver_id, 403);
+                if ($row->operation === 'deactivate') {
+                    abort_unless($target->kind === 'agent' && $row->client_id === null && $row->package === 'access', 409);
+                    DB::table('mcp_principals')->where('id', $target->id)->update(['disabled_at' => now(), 'updated_at' => now()]);
+                }
                 $snapshot = json_decode($row->tools, true, flags: JSON_THROW_ON_ERROR);
-                if ($row->target_tool && $row->operation === 'grant') {
+                if ($row->target_tool && $row->object_id > 0 && $row->operation === 'grant') {
                     AgentGrantObject::validate($row->target_tool, (int) $row->client_id, (int) $row->object_id, \App\Models\Core\User::query()->findOrFail($target->user_id));
                 }
                 foreach ($snapshot as $tool) {
@@ -153,7 +161,9 @@ final class AgentAccessRequestController extends Controller
                 $update = ['status' => 'applied', 'executor_id' => $who->id];
             }
             DB::table('mcp_access_requests')->where('id', $id)->update($update + ['updated_at' => now()]);
-            DB::afterCommit(fn () => Log::info('agent_access.assignment', ['request_id' => $id, 'action' => $action, 'actor' => $who->id, 'target' => $target->id, 'client_id' => $row->client_id]));
+            DB::afterCommit(fn () => Log::info('agent_access.assignment', ['request_id' => $id, 'operation' => $row->operation, 'action' => $action, 'actor' => $who->id,
+                'target' => $target->id, 'client_id' => $row->client_id, 'correlation_id' => $request->attributes->get('mcp_correlation'),
+                'task_reference' => $request->attributes->get('mcp_task')]));
 
             return $this->find($who, $id);
         });

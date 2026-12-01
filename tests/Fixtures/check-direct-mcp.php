@@ -22,7 +22,17 @@ $check = json_decode(file_get_contents($dir.'/check.json'), true, flags: JSON_TH
 $match = Task::query()->whereKey($check['task'])->where('created_by', $fixture['user'])->where('client_id', $fixture['client'])->exists();
 $receipt = DB::table('mcp_operation_receipts')->where('id', $check['receipt'])->where('principal_id', $fixture['id'])
     ->where('task_reference', 'E2E-1')->where('correlation_id', $check['correlation'])->exists();
-if (! $match || ! $receipt || Task::query()->count() !== 1 || DB::table('mcp_operation_receipts')->count() !== 1) {
+$expected = 1;
+if (isset($check['paperclip'])) {
+    $expected++;
+    $runner = $check['paperclip'];
+    $match = $match && $runner['task'] !== $check['task'] && Task::query()->whereKey($runner['task'])
+        ->where('created_by', $fixture['user'])->where('client_id', $fixture['client'])->exists();
+    $receipt = $receipt && DB::table('mcp_operation_receipts')->where('id', $runner['receipt'])->where('principal_id', $fixture['id'])
+        ->where('tool', 'nexum.tasks.create')->where('client_id', $fixture['client'])
+        ->where('task_reference', 'PC-E2E-1')->where('correlation_id', $runner['correlation'])->exists();
+}
+if (! $match || ! $receipt || Task::query()->count() !== $expected || DB::table('mcp_operation_receipts')->count() !== $expected) {
     exit(1);
 }
 file_put_contents($dir.'/verified-receipt', $check['receipt']);

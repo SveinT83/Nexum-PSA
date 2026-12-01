@@ -35,7 +35,7 @@ return new class extends Migration
             $table->foreignUuid('target_id')->constrained('mcp_principals');
             $table->foreignUuid('approver_id')->nullable()->constrained('mcp_principals');
             $table->foreignUuid('executor_id')->nullable()->constrained('mcp_principals');
-            $table->foreignId('client_id')->constrained('clients');
+            $table->foreignId('client_id')->nullable()->constrained('clients');
             $table->string('package', 48);
             $table->string('target_department', 128)->nullable();
             $table->string('target_tool', 120)->nullable();
