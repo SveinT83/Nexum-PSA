@@ -22,4 +22,7 @@ $check = json_decode(file_get_contents($dir.'/check.json'), true, flags: JSON_TH
 $match = Task::query()->whereKey($check['task'])->where('created_by', $fixture['user'])->where('client_id', $fixture['client'])->exists();
 $receipt = DB::table('mcp_operation_receipts')->where('id', $check['receipt'])->where('principal_id', $fixture['id'])
     ->where('task_reference', 'E2E-1')->where('correlation_id', $check['correlation'])->exists();
-exit($match && $receipt && Task::query()->count() === 1 && DB::table('mcp_operation_receipts')->count() === 1 ? 0 : 1);
+if (! $match || ! $receipt || Task::query()->count() !== 1 || DB::table('mcp_operation_receipts')->count() !== 1) {
+    exit(1);
+}
+file_put_contents($dir.'/verified-receipt', $check['receipt']);
