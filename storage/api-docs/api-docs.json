@@ -19,6 +19,551 @@
         }
     ],
     "paths": {
+        "/api/v1/agent-access/readiness": {
+            "get": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Probe the native binding and receipt tables",
+                "operationId": "agentAccessReadiness",
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessReadiness"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Configuration or schema unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessReadiness"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
+        "/api/v1/agent-access/catalogue": {
+            "get": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "List the effective named tools, schemas and native identity",
+                "operationId": "agentAccessCatalogue",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessCatalogue"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/packages": {
+            "get": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "List supported role packages and native permission requirements",
+                "operationId": "agentAccessPackages",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessPackages"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/requests": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Propose one assignment or revocation using the original request UUID on retry",
+                "operationId": "agentAccessRequestGrant",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentAccessRequestInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessRequestRecord"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/requests/{id}": {
+            "get": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Read a request visible to the authenticated identity",
+                "operationId": "agentAccessRequestStatus",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessRequestRecord"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/requests/{id}/{action}": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Approve as an independent approver or apply as a provisioner",
+                "operationId": "agentAccessTransition",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "action",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "approve",
+                                "apply"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessRequestRecord"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/tools/{tool}": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Execute one named operation from the current catalogue using its declared arguments",
+                "operationId": "agentAccessExecute",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Correlation-ID",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "tool",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.-]+$"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentAccessToolCall"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "description": "Named PSA result or persisted command receipt",
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/assets/context": {
             "get": {
                 "tags": [
@@ -137020,6 +137565,225 @@
     },
     "components": {
         "schemas": {
+            "AgentAccessReadiness": {
+                "required": [
+                    "ready"
+                ],
+                "properties": {
+                    "ready": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessTool": {
+                "required": [
+                    "name",
+                    "description",
+                    "inputSchema",
+                    "annotations"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "inputSchema": {
+                        "description": "JSON Schema for the named tool",
+                        "type": "object"
+                    },
+                    "annotations": {
+                        "required": [
+                            "readOnlyHint",
+                            "destructiveHint",
+                            "idempotentHint",
+                            "openWorldHint"
+                        ],
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "boolean"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessCatalogue": {
+                "required": [
+                    "principal",
+                    "user_id",
+                    "tools"
+                ],
+                "properties": {
+                    "principal": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "user_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "tools": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AgentAccessTool"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessPackageTool": {
+                "required": [
+                    "name",
+                    "permission"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "permission": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessPackages": {
+                "required": [
+                    "packages"
+                ],
+                "properties": {
+                    "packages": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/components/schemas/AgentAccessPackageTool"
+                            }
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessRequestInput": {
+                "required": [
+                    "request_id",
+                    "target_id",
+                    "client_id",
+                    "package",
+                    "operation"
+                ],
+                "properties": {
+                    "request_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    },
+                    "package": {
+                        "type": "string",
+                        "maxLength": 48
+                    },
+                    "operation": {
+                        "type": "string",
+                        "enum": [
+                            "grant",
+                            "revoke"
+                        ]
+                    },
+                    "tool_name": {
+                        "description": "Required when object_id is supplied",
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "object_id": {
+                        "type": "integer",
+                        "minimum": 1
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "AgentAccessRequestRecord": {
+                "required": [
+                    "id",
+                    "requester_id",
+                    "target_id",
+                    "operation",
+                    "status",
+                    "tools"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "requester_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "approver_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "executor_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "client_id": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "operation": {
+                        "type": "string",
+                        "enum": [
+                            "grant",
+                            "revoke",
+                            "deactivate"
+                        ]
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "tools": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object"
+            },
+            "AgentAccessToolCall": {
+                "required": [
+                    "arguments"
+                ],
+                "properties": {
+                    "arguments": {
+                        "description": "Must pass the exact named inputSchema in the effective catalogue.",
+                        "type": "object"
+                    },
+                    "task_reference": {
+                        "description": "Optional correlation metadata supplied by the runner",
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_.-]{1,96}$"
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
             "AssetApiNamedRef": {
                 "required": [
                     "id",
@@ -189920,6 +190684,10 @@
         }
     },
     "tags": [
+        {
+            "name": "Agent Access",
+            "description": "Service API for individually bound PSA credentials. Expected identity headers are compared with the validated Sanctum principal. The MCP adapter supplies tool contracts and correlation."
+        },
         {
             "name": "Calendar",
             "description": "API endpoints for calendars and calendar events."

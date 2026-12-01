@@ -76,7 +76,7 @@ final class AgentAccessRequestController extends Controller
                 $name = $input['tool_name'];
                 abort_unless(in_array($name, $tools, true), 422);
                 $definition = AgentToolCatalogue::definitions()[$name];
-                abort_if(isset($input['object_id']) && ! in_array(AgentGrantObject::field($definition), ['ticket_id', 'task_id', 'record_id', 'opportunity_id'], true), 422);
+                abort_if(isset($input['object_id']) && in_array(AgentGrantObject::field($definition), [null, 'scope_id'], true), 422);
                 $tools = [$name];
                 $receipt = AgentGrantObject::receipt($name);
                 if (isset(AgentToolCatalogue::definitions()[$receipt])) {

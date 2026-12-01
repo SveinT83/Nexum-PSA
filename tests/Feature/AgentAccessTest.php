@@ -20,6 +20,89 @@ final class AgentAccessTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_generated_openapi_matches_the_private_access_routes_and_required_identity_headers(): void
+    {
+        $document = json_decode(file_get_contents(storage_path('api-docs/api-docs.json')), true, flags: JSON_THROW_ON_ERROR);
+        $published = array_filter($document['paths'], static fn (string $path): bool => str_starts_with($path, '/api/v1/agent-access/'), ARRAY_FILTER_USE_KEY);
+        $registered = [];
+        foreach (\Illuminate\Support\Facades\Route::getRoutes() as $route) {
+            if (! str_starts_with($route->uri(), 'api/v1/agent-access/')) {
+                continue;
+            }
+            foreach (array_diff($route->methods(), ['HEAD']) as $method) {
+                $path = '/'.$route->uri();
+                $operation = $published[$path][strtolower($method)];
+                $registered[] = $path;
+                $this->assertArrayHasKey('200', $operation['responses']);
+                if ($route->getName() === 'api.v1.agent-access.readiness') {
+                    $this->assertEmpty($operation['security']);
+
+                    continue;
+                }
+                $this->assertSame([['bearerAuth' => []]], $operation['security']);
+                $headers = array_column(array_filter($operation['parameters'], fn (array $parameter): bool => $parameter['in'] === 'header' && $parameter['required']), 'name');
+                foreach (['X-Nexum-Principal', 'X-Nexum-Expected-User', 'X-Nexum-Expected-Kind'] as $header) {
+                    $this->assertContains($header, $headers);
+                }
+            }
+        }
+        $this->assertEqualsCanonicalizing(array_keys($published), $registered);
+    }
+
+    public function test_every_business_tool_requires_its_grant_rejects_unknown_fields_and_enforces_the_customer(): void
+    {
+        $organization = (string) Str::uuid();
+        $principal = (string) Str::uuid();
+        config(['agent-access.organization_id' => $organization, 'agent-access.environment' => 'test']);
+        $agent = User::factory()->create(['is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$principal, 'status' => User::STATUS_DISABLED]);
+        $token = $agent->createToken('catalogue boundary test', ['nexum.mcp.use'], now()->addHour());
+        $customer = Client::factory()->create();
+        $other = Client::factory()->create();
+        DB::table('mcp_principals')->insert(['id' => $principal, 'user_id' => $agent->id, 'kind' => 'agent', 'environment' => 'test',
+            'organization_id' => $organization, 'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
+        $headers = ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Principal' => $principal, 'X-Nexum-Expected-Kind' => 'agent',
+            'X-Nexum-Expected-User' => (string) $agent->id, 'X-Correlation-ID' => (string) Str::uuid()];
+        $call = fn (string $name, array $arguments) => $this->postJson('/api/v1/agent-access/tools/'.$name, ['arguments' => $arguments], $headers);
+        $definitions = AgentToolCatalogue::definitions();
+        foreach (array_unique(array_column($definitions, 'permission')) as $permission) {
+            $agent->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+        }
+        foreach ($definitions as $name => $definition) {
+            $call($name, [])->assertForbidden();
+            DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $customer->id, 'tool' => $name]);
+        }
+        $this->travel(61)->seconds();
+        $listed = array_column($this->getJson('/api/v1/agent-access/catalogue', $headers)->assertOk()->json('tools'), 'name');
+        foreach ($definitions as $name => $definition) {
+            $this->assertContains($name, $listed);
+            $call($name, ['unrecognized' => 'invalid'])->assertUnprocessable();
+        }
+        $this->travel(61)->seconds();
+        foreach ($definitions as $name => $definition) {
+            $schema = AgentToolCatalogue::contract($name, $definition)['inputSchema'];
+            if (! isset($schema['properties']['client_id'])) {
+                $response = $call($name, [])->assertOk()->json('items');
+                $this->assertNotContains($other->id, array_column($response, 'id'));
+
+                continue;
+            }
+            $arguments = ['client_id' => $other->id];
+            foreach (array_diff($schema['required'], ['client_id']) as $field) {
+                $property = $schema['properties'][$field];
+                $arguments[$field] = match (true) {
+                    isset($property['enum']) => $property['enum'][0],
+                    ($property['format'] ?? null) === 'uuid' => (string) Str::uuid(),
+                    ($property['format'] ?? null) === 'date' => '2026-12-01',
+                    $property['type'] === 'integer' => $property['minimum'] ?? 1,
+                    $field === 'expected_revision' => str_repeat('0', 64),
+                    default => 'controlled fixture',
+                };
+            }
+            $call($name, $arguments)->assertForbidden();
+        }
+        $this->assertDatabaseCount('mcp_operation_receipts', 0);
+    }
+
     public function test_employee_binding_needs_the_personal_token_native_right_and_customer_grant(): void
     {
         $org = (string) Str::uuid();
@@ -127,6 +210,13 @@ final class AgentAccessTest extends TestCase
         };
         $read($chosen->id)->assertOk();
         $read($sibling->id)->assertForbidden();
+        $scopedSite = ClientSite::factory()->create(['client_id' => $customer->id]);
+        $siteRequest = array_merge($scoped, ['request_id' => (string) Str::uuid(), 'package' => 'customers', 'object_id' => $scopedSite->id, 'tool_name' => 'nexum.sites.update']);
+        $invoke($requester, 'request', $siteRequest)->assertOk();
+        $siteRequestId = ['request_id' => $siteRequest['request_id']];
+        $invoke($approver, 'approve', $siteRequestId)->assertOk();
+        $invoke($executor, 'apply', $siteRequestId)->assertOk();
+        $this->assertDatabaseHas('mcp_tool_grants', ['principal_id' => $target['X-Nexum-Principal'], 'tool' => 'nexum.sites.update_receipt', 'object_id' => $scopedSite->id]);
         $singleTool = array_merge($scoped, ['request_id' => (string) Str::uuid(), 'tool_name' => 'nexum.tickets.list']);
         unset($singleTool['object_id']);
         $invoke($requester, 'request', $singleTool)->assertOk()->assertJsonPath('tools', ['nexum.tickets.list']);

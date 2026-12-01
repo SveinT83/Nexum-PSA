@@ -14,7 +14,7 @@ if (! $dir || ! str_starts_with(basename($dir), 'nexum-mcp-e2e-') || ! is_file($
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 $app = require dirname(__DIR__, 2).'/bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-if (! $app->environment('testing') || DB::connection()->getDatabaseName() !== $dir.'/psa.sqlite') {
+if (! $app->environment('testing') || DB::connection()->getDatabaseName() !== getenv('DB_DATABASE')) {
     exit(2);
 }
 $fixture = json_decode(file_get_contents($dir.'/fixture.json'), true, flags: JSON_THROW_ON_ERROR);
