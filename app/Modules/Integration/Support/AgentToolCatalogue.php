@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Modules\Integration\Support;
+
+final class AgentToolCatalogue
+{
+    /** @return array<string, array{permission: string, pack: string, description: string, fields: array<string,string>}> */
+    public static function definitions(): array
+    {
+        return [
+            'nexum.clients.get' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Read the named customer and customer number for one granted customer.', 'fields' => ['client_id' => 'id']],
+            'nexum.tickets.list' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'List current tickets for one granted customer in ascending ID order. Use next_after for the next page.', 'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']],
+            'nexum.tickets.get' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read the subject, status and key of one ticket belonging to the granted customer.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']],
+            'nexum.tickets.add_internal_note' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Add an internal automation note to the indicated ticket. No customer message or notification is sent. Use a UUID idempotency key and keep it for read-back.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'body' => 'note', 'idempotency_key' => 'uuid']],
+            'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed an internal note with this idempotency key for the granted customer.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid']],
+            'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
+            'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
+        ] + AgentCustomerRecords::definitions() + AgentTicketRecords::definitions() + AgentBusinessCommands::definitions();
+    }
+
+    /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
+    public static function contract(string $name, array $definition): array
+    {
+        $properties = [];
+        $required = [];
+        foreach ($definition['fields'] as $field => $kind) {
+            if (! str_ends_with($kind, '?')) {
+                $required[] = $field;
+            }
+            $properties[$field] = match (rtrim($kind, '?')) {
+                'id' => ['type' => 'integer', 'minimum' => 1],
+                'cursor' => ['type' => 'integer', 'minimum' => 0],
+                'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100],
+                'note' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 10000],
+                'title' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 180],
+                'minutes' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1440],
+                'uuid' => ['type' => 'string', 'format' => 'uuid'],
+                'date' => ['type' => 'string', 'format' => 'date'],
+                'revision' => ['type' => 'string', 'pattern' => '^[0-9a-f]{64}$'],
+                'transition' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
+                'reason' => ['type' => 'string', 'maxLength' => 2000],
+                'outcome' => ['type' => 'string', 'enum' => ['completed', 'customer_declined', 'cancelled', 'no_sale']],
+            };
+        }
+        $write = $name === 'nexum.tickets.add_internal_note' || ($definition['write'] ?? false);
+
+        return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
+            'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.close', 'nexum.tickets.transition'], true), 'idempotentHint' => true, 'openWorldHint' => $name === 'nexum.tickets.reply']];
+    }
+}

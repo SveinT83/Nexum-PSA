@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Modules\Integration\Support;
+
+use App\Models\Clients\Client;
+use App\Modules\Sales\Actions\StoreSalesOpportunity;
+use App\Modules\Task\Actions\StoreTask;
+use App\Modules\Task\Controllers\Api\V1\TaskOperationController;
+use App\Modules\Task\Models\Task;
+use App\Modules\Task\Services\TaskApiScope;
+use App\Modules\Ticket\Controllers\Api\V1\TicketController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use stdClass;
+use Symfony\Component\HttpFoundation\InputBag;
+
+final class AgentBusinessCommands
+{
+    public static function definitions(): array
+    {
+        $commands = [
+            'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service', 'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation.', 'fields' => ['subject' => 'title', 'description' => 'note?']],
+            'nexum.tasks.create' => ['permission' => 'task.create', 'pack' => 'projects', 'description' => 'Create an internal task owned by the granted customer using the native task workflow.', 'fields' => ['title' => 'title', 'description' => 'note?']],
+            'nexum.opportunities.create' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Create a sales opportunity for the granted customer and record its initial activity.', 'fields' => ['title' => 'title']],
+            'nexum.tasks.register_time' => ['permission' => 'task.update', 'pack' => 'finance', 'description' => 'Record the executing identity’s own work on one visible customer task with the native time-entry validations and billing rules.', 'fields' => ['task_id' => 'id', 'work_date' => 'date', 'minutes' => 'minutes', 'note' => 'note?']],
+        ] + AgentTicketCommands::definitions();
+        $result = [];
+        foreach ($commands as $name => $command) {
+            $result[$name] = $command;
+            $result[$name]['fields'] = ['client_id' => 'id', 'idempotency_key' => 'uuid'] + $command['fields'];
+            $result[$name]['write'] = true;
+            $result[$name.'_receipt'] = ['permission' => $command['permission'], 'pack' => $command['pack'],
+                'description' => 'Read the committed Nexum receipt for '.$name.' under the current identity, customer and idempotency key.',
+                'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid']];
+        }
+
+        return $result;
+    }
+
+    /** Called in the transaction holding this principal's row lock. */
+    public static function execute(Request $request, stdClass $principal, string $name, array $args, string $correlation, ?string $taskReference): array
+    {
+        $key = strtolower($args['idempotency_key']);
+        $client = (int) $args['client_id'];
+        $reading = str_ends_with($name, '_receipt');
+        $operation = $reading ? substr($name, 0, -8) : $name;
+        $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
+            ->where('tool', $operation)->where('idempotency_key', $key)->first();
+        if ($reading) {
+            return $receipt && (int) $receipt->client_id === $client ? json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
+        }
+        unset($args['idempotency_key']);
+        ksort($args);
+        $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
+        if ($receipt) {
+            abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
+
+            return json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+        }
+        $actor = $request->user();
+        $customer = Client::query()->findOrFail($client);
+        if (isset(AgentTicketCommands::definitions()[$name])) {
+            $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
+        } elseif ($name === 'nexum.tasks.create') {
+            $object = app(StoreTask::class)->handle($args, $actor, $customer);
+        } elseif ($name === 'nexum.opportunities.create') {
+            $object = app(StoreSalesOpportunity::class)->handle($args, $actor);
+        } else {
+            $payload = $args;
+            $parameters = [];
+            if ($name === 'nexum.tasks.register_time') {
+                $task = Task::query()->where('client_id', $client)->lockForUpdate()->findOrFail($args['task_id']);
+                app(TaskApiScope::class)->assert($task, $actor);
+                unset($payload['client_id'],$payload['task_id']);
+                $payload['idempotency_key'] = 'mcp:'.hash('sha256', $principal->id.':'.$key);
+                $parameters['task'] = $task;
+                $handler = [app(TaskOperationController::class), 'time'];
+            } else {
+                abort_unless($name === 'nexum.tickets.create', 404);
+                $handler = [app(TicketController::class), 'store'];
+            }
+            $sub = clone $request;
+            $sub->setJson(new InputBag($payload));
+            app()->instance('request', $sub);
+            try {
+                $response = app()->call($handler, $parameters + ['request' => $sub]);
+                $id = data_get($response->getData(true), 'data.id');
+                abort_unless($response->isSuccessful() && is_numeric($id), 500);
+            } finally {
+                app()->instance('request', $request);
+            }
+        }
+        $result = ['status' => 'committed', 'receipt_id' => (string) Str::uuid(), 'client_id' => $client, 'object_id' => isset($object) ? (int) $object->getKey() : (int) $id,
+            'tool' => $operation, 'correlation_id' => $correlation];
+        DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
+            'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
+            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $result;
+    }
+}

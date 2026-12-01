@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Integration\Controllers\Api\V1\AgentAccessController;
+use App\Modules\Integration\Controllers\Api\V1\AgentAccessRequestController;
 use App\Modules\Integration\Controllers\Api\V1\BookStackSyncController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
@@ -7,6 +9,17 @@ use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 $tdpsaLoadingAiTelemetryApiRoutes = true;
 require __DIR__.'/routes.php';
 unset($tdpsaLoadingAiTelemetryApiRoutes);
+
+Route::prefix('agent-access')->name('agent-access.')->middleware('throttle:120,1')->group(function (): void {
+    Route::get('catalogue', [AgentAccessController::class, 'catalogue'])->name('catalogue');
+    Route::get('packages', [AgentAccessRequestController::class, 'packages'])->name('packages');
+    Route::post('requests', [AgentAccessRequestController::class, 'store'])->name('requests.store');
+    Route::get('requests/{id}', [AgentAccessRequestController::class, 'show'])->whereUuid('id')->name('requests.show');
+    Route::post('requests/{id}/{action}', [AgentAccessRequestController::class, 'transition'])
+        ->whereUuid('id')->whereIn('action', ['approve', 'apply'])->name('requests.transition');
+    Route::post('tools/{tool}', [AgentAccessController::class, 'execute'])
+        ->where('tool', '[A-Za-z0-9_.-]+')->name('execute');
+});
 
 Route::get('integrations/book-stack/status', [BookStackSyncController::class, 'status'])
     ->name('integrations.book-stack.status')

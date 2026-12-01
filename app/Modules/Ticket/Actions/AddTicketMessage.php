@@ -23,10 +23,18 @@ class AddTicketMessage
         private readonly TicketRuleMessageMutationEventFactory $messageEvents,
     ) {}
 
-    public function handle(Ticket $ticket, array $data, ?User $actor = null): TicketMessage
+    public function handle(Ticket $ticket, array $data, ?User $actor = null, ?\Illuminate\Http\Request $boundReply = null): TicketMessage
     {
         $managedSystemActor = $actor?->isSystemActor() === true;
-        if ($managedSystemActor) {
+        if ($boundReply !== null) {
+            $identity = app(\App\Modules\Integration\Support\AgentAccessIdentity::class)->require($boundReply);
+            abort_unless($managedSystemActor && $actor->is($boundReply->user()) && $identity->kind === 'agent'
+                && ($data['type'] ?? null) === 'customer_reply' && ($data['visibility'] ?? null) === 'public'
+                && $actor->checkPermissionTo('ticket.reply_customer', 'web')
+                && \Illuminate\Support\Facades\DB::table('mcp_tool_grants')->where('principal_id', $identity->id)
+                    ->where('client_id', $ticket->client_id)->where('tool', 'nexum.tickets.reply')->exists(), 403);
+            $data['_suppress_assignment_claim'] = true;
+        } elseif ($managedSystemActor) {
             // A managed actor is never presented as a technician and cannot
             // turn an unattended note into customer-visible delivery.
             $data['type'] = 'internal_note';

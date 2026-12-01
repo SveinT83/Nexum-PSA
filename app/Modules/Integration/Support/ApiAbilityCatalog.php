@@ -14,6 +14,9 @@ class ApiAbilityCatalog
      * Access mode is deliberately explicit so progressive read scopes do not depend on their name.
      */
     private const ACCESS_MODES = [
+        'nexum.mcp.use' => self::ACCESS_WRITE,
+        'nexum.mcp.approve' => self::ACCESS_WRITE,
+        'nexum.mcp.provision' => self::ACCESS_WRITE,
         'tickets.quotes.read' => self::ACCESS_READ,
         'tickets.activities.read' => self::ACCESS_READ,
         'tickets.email-drafts.create' => self::ACCESS_WRITE,
@@ -393,6 +396,9 @@ class ApiAbilityCatalog
     ];
 
     private const ABILITIES = [
+        'nexum.mcp.use' => ['label' => 'Bound Nexum MCP operations', 'description' => 'Requires an individually bound identity, current object grant and domain permission.', 'domain' => 'Integration'],
+        'nexum.mcp.approve' => ['label' => 'Approve MCP assignments', 'description' => 'Independent approval for a registered access approver.', 'domain' => 'Integration'],
+        'nexum.mcp.provision' => ['label' => 'Apply MCP assignments', 'description' => 'Executes an independently approved assignment as a registered provisioning identity.', 'domain' => 'Integration'],
         'tickets.quotes.read' => ['label' => 'Read Ticket quotes', 'description' => 'Read Ticket-owned quote versions and lines; no public-access tokens.', 'domain' => 'ticket'],
         'tickets.activities.read' => ['label' => 'Read internal Ticket history text', 'description' => 'Read bounded browser-equivalent history text, including archived Tickets, without raw payloads or metadata.', 'domain' => 'Ticket'],
         'tickets.email-drafts.create' => ['label' => 'Prepare selected Ticket Mail reply', 'description' => 'Prepare an actor-bound draft in the exact selected permitted Mail conversation; native Mail preview/send authority remains required.', 'domain' => 'Ticket'],

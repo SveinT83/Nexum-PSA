@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Modules\Integration\Support;
+
+use App\Models\Clients\ClientSite;
+use App\Models\Clients\ClientUser;
+use App\Models\Core\User;
+use App\Models\Tech\Work\Assets\Asset;
+use App\Modules\Commercial\Models\Contracts\Contracts;
+use App\Modules\Economy\Models\EconomyOrder;
+use App\Modules\Sales\Models\SalesActivity;
+use App\Modules\Sales\Models\SalesOpportunity;
+use App\Modules\Sales\Models\SalesQuote;
+use App\Modules\Task\Models\Task;
+use App\Modules\Task\Services\TaskApiScope;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/** Explicit projections. Neither table names, relations, filters nor columns come from the client. */
+final class AgentCustomerRecords
+{
+    private const RECORDS = [
+        'sites' => [ClientSite::class, null, 'client.view', 'customers', 'customer locations', ['id', 'name', 'city', 'country', 'is_default']],
+        'contacts' => [ClientUser::class, 'site', 'client.view', 'customers', 'customer site contacts', ['id', 'name', 'role', 'active']],
+        'opportunities' => [SalesOpportunity::class, null, 'sales.view', 'sales', 'sales opportunities', ['id', 'opportunity_key', 'title', 'status', 'expected_close_date', 'next_follow_up_at']],
+        'sales_activities' => [SalesActivity::class, 'opportunity', 'sales.view', 'sales', 'sales activities', ['id', 'opportunity_id', 'type', 'direction', 'subject', 'created_at']],
+        'quotes' => [SalesQuote::class, 'opportunity', 'sales.view', 'sales', 'sales quotes', ['id', 'opportunity_id', 'quote_key', 'status', 'updated_at']],
+        'contracts' => [Contracts::class, null, 'commercial.contract_manage', 'customers', 'customer contracts', ['id', 'start_date', 'end_date', 'approval_status', 'accepted_at']],
+        'tasks' => [Task::class, null, 'task.view', 'projects', 'visible tasks', ['id', 'title', 'status_id', 'priority_id', 'due_at', 'completed_at']],
+        'assets' => [Asset::class, null, 'asset.view', 'operations', 'registered assets', ['id', 'name', 'type', 'status']],
+        'orders' => [EconomyOrder::class, null, 'economy.order_manage', 'finance', 'economic orders', ['id', 'order_number', 'period_start', 'period_end', 'status', 'subtotal_ex_vat', 'vat_amount', 'total_inc_vat']],
+    ];
+
+    public static function definitions(): array
+    {
+        $definitions = [];
+        foreach (self::RECORDS as $key => [$model,$relation,$permission,$pack,$label,$columns]) {
+            $base = ['permission' => $permission, 'pack' => $pack];
+            $definitions['nexum.'.$key.'.list'] = $base + [
+                'description' => "List {$label} for one granted customer in ascending ID order. Supply next_after as after for the next page.",
+                'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
+            $definitions['nexum.'.$key.'.get'] = $base + [
+                'description' => "Read a single record from {$label} by customer and record ID.",
+                'fields' => ['client_id' => 'id', 'record_id' => 'id']];
+        }
+
+        return $definitions;
+    }
+
+    public static function read(string $name, array $args, User $actor): array
+    {
+        [, $key,$action] = explode('.', $name);
+        [$model,$relation,,,$label,$columns] = self::RECORDS[$key];
+        $client = (int) $args['client_id'];
+        $query = $model::query();
+        if ($relation !== null) {
+            $query->whereHas($relation, fn (Builder $related): Builder => $related->where('client_id', $client));
+        } else {
+            $query->where('client_id', $client);
+        }
+        if ($model === Task::class) {
+            $query = app(TaskApiScope::class)->visible($query, $actor);
+        }
+        $project = function (Model $row) use ($actor, $columns): array {
+            if ($row instanceof Task) {
+                app(TaskApiScope::class)->assert($row, $actor);
+            }
+
+            return $row->only($columns);
+        };
+        if ($action === 'get') {
+            return $project($query->findOrFail((int) $args['record_id']));
+        }
+        $limit = (int) ($args['limit'] ?? 25);
+        $rows = $query->where('id', '>', (int) ($args['after'] ?? 0))->orderBy('id')->limit($limit + 1)->get();
+        $page = $rows->take($limit);
+
+        return ['items' => $page->map($project)->values()->all(), 'next_after' => $rows->count() > $limit ? $page->last()->id : null];
+    }
+}

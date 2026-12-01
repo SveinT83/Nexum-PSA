@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Modules\Integration\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Clients\Client;
+use App\Models\Core\User;
+use App\Modules\Email\Services\MailboxAccess;
+use App\Modules\Integration\Support\AgentAccessIdentity;
+use App\Modules\Integration\Support\AgentBusinessCommands;
+use App\Modules\Integration\Support\AgentCustomerRecords;
+use App\Modules\Integration\Support\AgentManagementTools;
+use App\Modules\Integration\Support\AgentTicketCommands;
+use App\Modules\Integration\Support\AgentTicketRecords;
+use App\Modules\Integration\Support\AgentToolCatalogue;
+use App\Modules\Integration\Support\DomainApiAuthorization;
+use App\Modules\Ticket\Actions\StoreIdempotentTicketInternalNote;
+use App\Modules\Ticket\Controllers\Api\V1\TicketEmailDraftApiController;
+use App\Modules\Ticket\Exceptions\TicketMessageIdempotencyConflict;
+use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Services\TicketMutationScopeGuard;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use stdClass;
+
+final class AgentAccessController extends Controller
+{
+    public function readiness(): JsonResponse
+    {
+        $ready = false;
+        if (Str::isUuid(config('agent-access.organization_id')) && in_array(config('agent-access.environment'), ['test', 'development', 'production'], true)) {
+            try {
+                foreach (['mcp_principals', 'mcp_tool_grants', 'mcp_access_requests', 'mcp_operation_receipts'] as $table) {
+                    DB::table($table)->select('id')->limit(1)->exists();
+                }
+                $ready = true;
+            } catch (\Illuminate\Database\QueryException) {
+                $ready = false;
+            }
+        }
+
+        return response()->json(['ready' => $ready], $ready ? 200 : 503)->header('Cache-Control', 'no-store');
+    }
+
+    public function catalogue(Request $request): JsonResponse
+    {
+        $principal = app(AgentAccessIdentity::class)->require($request, management: true);
+        $allowed = DB::table('mcp_tool_grants')->where('principal_id', $principal->id)->distinct()->pluck('tool');
+        $tools = array_values(AgentManagementTools::contracts($request, $principal));
+        foreach (AgentToolCatalogue::definitions() as $name => $definition) {
+            if (in_array($principal->kind, ['employee', 'agent'], true) && $allowed->containsStrict($name) && $this->permitted($request, $principal, $definition['permission'])) {
+                $tools[] = AgentToolCatalogue::contract($name, $definition);
+            }
+        }
+
+        return response()->json(['principal' => $principal->id, 'user_id' => (int) $principal->user_id, 'tools' => $tools])->header('Cache-Control', 'no-store');
+    }
+
+    public function execute(Request $request, string $tool): JsonResponse
+    {
+        if (str_starts_with($tool, 'nexum.access.')) {
+            return AgentManagementTools::execute($request, $tool, app(AgentAccessIdentity::class)->require($request, management: true));
+        }
+        $definition = AgentToolCatalogue::definitions()[$tool] ?? null;
+        $caller = app(AgentAccessIdentity::class)->require($request);
+        abort_unless($definition && $this->permitted($request, $caller, $definition['permission'])
+            && DB::table('mcp_tool_grants')->where('principal_id', $caller->id)->where('tool', $tool)->exists(), 403);
+        $data = $request->validate(['arguments' => ['required', 'array:'.implode(',', array_keys($definition['fields']))],
+            'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
+        abort_if(array_diff(array_keys($request->all()), ['arguments', 'task_reference']), 422);
+        $args = $data['arguments'];
+        $rules = [];
+        foreach ($definition['fields'] as $field => $kind) {
+            $rules[$field] = [str_ends_with($kind, '?') ? 'sometimes' : 'required', ...match (rtrim($kind, '?')) {
+                'id' => ['integer', 'min:1'], 'cursor' => ['integer', 'min:0'],
+                'limit' => ['integer', 'between:1,100'], 'note' => ['string', 'max:10000'], 'uuid' => ['uuid'], 'date' => ['date_format:Y-m-d'],
+                'title' => ['string', 'max:180'],'minutes' => ['integer', 'between:1,1440'],
+                'revision' => ['string', 'regex:/\A[0-9a-f]{64}\z/'],'transition' => ['string', 'max:100'],'reason' => ['string', 'max:2000'],
+                'outcome' => ['in:completed,customer_declined,cancelled,no_sale'],
+            }];
+        }
+        Validator::make($args, $rules)->validate();
+        $correlation = $request->header('X-Correlation-ID');
+        abort_unless(Str::isUuid($correlation), 422);
+        $result = DB::transaction(function () use ($request, $tool, $definition, $args, $data, $correlation): array {
+            $principal = app(AgentAccessIdentity::class)->require($request, true);
+            abort_unless($this->permitted($request, $principal, $definition['permission']), 403);
+            $client = (int) $args['client_id'];
+            abort_unless(DB::table('mcp_tool_grants')->where('principal_id', $principal->id)
+                ->where('client_id', $client)->where('tool', $tool)->exists(), 403);
+            $ticketId = isset($args['ticket_id']) ? (int) $args['ticket_id'] : null;
+            $result = match ($tool) {
+                'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
+                'nexum.tickets.list' => $this->tickets($client, (int) ($args['after'] ?? 0), (int) ($args['limit'] ?? 25)),
+                'nexum.tickets.get' => $this->summary($this->ticket($client, $ticketId)),
+                'nexum.tickets.add_internal_note' => $this->note($principal, $request->user(), $this->ticket($client, $ticketId, true), $args, $correlation, $data['task_reference'] ?? null),
+                'nexum.tickets.note_receipt' => $this->receipt($principal->id, $client, $args['idempotency_key']),
+                'nexum.mail.ticket_delivery_status' => $this->mailStatus($request, $this->ticket($client, $ticketId), (int) $args['communication_id']),
+                'nexum.reports.ticket_status_counts' => $this->ticketReport($client, $args['from'], $args['through']),
+                default => match (true) {
+                    isset(AgentBusinessCommands::definitions()[$tool]) => AgentBusinessCommands::execute($request, $principal, $tool, $args, $correlation, $data['task_reference'] ?? null),
+                    isset(AgentTicketRecords::definitions()[$tool]) => AgentTicketRecords::read($tool, $this->ticket($client, $ticketId), $args, $request),
+                    default => AgentCustomerRecords::read($tool, $args, $request->user()),
+                },
+            };
+            DB::afterCommit(fn () => Log::info('agent_access.tool', ['principal' => $principal->id, 'user_id' => $principal->user_id,
+                'organization' => $principal->organization_id, 'environment' => $principal->environment, 'tool' => $tool, 'client_id' => $client,
+                'ticket_id' => $ticketId, 'correlation_id' => $correlation, 'task_reference' => $data['task_reference'] ?? null, 'result' => 'success']));
+
+            return $result;
+        });
+
+        return response()->json($result)->header('Cache-Control', 'no-store');
+    }
+
+    private function permitted(Request $request, stdClass $principal, string $permission): bool
+    {
+        if ($principal->kind === 'agent') {
+            return $request->user()->checkPermissionTo($permission, 'web');
+        }
+
+        return app(DomainApiAuthorization::class)->permits($request, $permission);
+    }
+
+    private function ticket(int $client, int $id, bool $lock = false): Ticket
+    {
+        $query = Ticket::query()->where('client_id', $client);
+        $ticket = ($lock ? $query->lockForUpdate() : $query)->findOrFail($id);
+        app(TicketMutationScopeGuard::class)->assert($ticket);
+
+        return $ticket;
+    }
+
+    private function summary(Ticket $ticket): array
+    {
+        return $ticket->only(['id', 'ticket_key', 'client_id', 'subject', 'status_id', 'priority_id', 'updated_at']) + ['revision' => AgentTicketCommands::revision($ticket)];
+    }
+
+    private function mailStatus(Request $request, Ticket $ticket, int $communication): array
+    {
+        $resource = app(TicketEmailDraftApiController::class)->show($request, $ticket, $communication, app(MailboxAccess::class));
+
+        return collect($resource->resolve($request))->only(['id', 'public_id', 'state', 'accepted_at', 'reconciled_at'])->all();
+    }
+
+    private function ticketReport(int $client, string $from, string $through): array
+    {
+        $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $from);
+        $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $through);
+        abort_if($start->gt($end) || $start->diffInDays($end) > 366, 422);
+        $counts = Ticket::query()->where('client_id', $client)->whereHas('workContext', fn ($q) => $q->where('client_id', $client)->where('type', 'client'))
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end->addDay())
+            ->selectRaw('status_id, count(*) as total')->groupBy('status_id')->orderBy('status_id')->get();
+
+        return ['client_id' => $client, 'from' => $from, 'through' => $through, 'counts' => $counts->map(fn (Ticket $row): array => ['status_id' => $row->status_id, 'count' => (int) $row->total])->all()];
+    }
+
+    private function tickets(int $client, int $after, int $limit): array
+    {
+        $rows = Ticket::query()->where('client_id', $client)->where('id', '>', $after)->orderBy('id')->limit($limit + 1)->get();
+        $page = $rows->take($limit);
+        $items = $page->map(function (Ticket $ticket): array {
+            app(TicketMutationScopeGuard::class)->assertReadable($ticket);
+
+            return $this->summary($ticket);
+        })->values()->all();
+
+        return ['items' => $items, 'next_after' => $rows->count() > $limit ? $page->last()->id : null];
+    }
+
+    private function receipt(string $principal, int $client, string $key): array
+    {
+        $record = DB::table('mcp_operation_receipts')->where('principal_id', $principal)
+            ->where('tool', 'nexum.tickets.add_internal_note')->where('client_id', $client)->where('idempotency_key', strtolower($key))->first();
+
+        return $record ? json_decode($record->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
+    }
+
+    private function note(stdClass $principal, User $actor, Ticket $ticket, array $args, string $correlation, ?string $task): array
+    {
+        $key = strtolower($args['idempotency_key']);
+        $fingerprint = hash('sha256', json_encode([$ticket->client_id, $ticket->id, $args['body']], JSON_THROW_ON_ERROR));
+        $original = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
+            ->where('tool', 'nexum.tickets.add_internal_note')->where('idempotency_key', strtolower($key))->first();
+        if ($original) {
+            abort_unless(hash_equals($original->fingerprint, $fingerprint), 409);
+
+            return json_decode($original->result, true, flags: JSON_THROW_ON_ERROR);
+        }
+        try {
+            $stored = app(StoreIdempotentTicketInternalNote::class)->handle($ticket, ['body' => $args['body'],
+                'idempotency_key' => 'mcp:'.hash('sha256', $principal->id.':'.$key), 'suppress_notifications' => true], $actor);
+        } catch (TicketMessageIdempotencyConflict) {
+            abort(409);
+        }
+        $result = ['status' => 'committed', 'receipt_id' => (string) Str::uuid(), 'ticket_id' => $ticket->id,
+            'note_id' => $stored['message']->id, 'client_id' => $ticket->client_id, 'correlation_id' => $correlation];
+        DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id,
+            'tool' => 'nexum.tickets.add_internal_note', 'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $ticket->client_id,
+            'result' => json_encode($result, JSON_THROW_ON_ERROR), 'correlation_id' => $correlation, 'task_reference' => $task,
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $result;
+    }
+}
