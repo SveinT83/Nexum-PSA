@@ -2,13 +2,17 @@
 
 ## HR-2026-12-02-TICKET-CONTEXT — Create a Ticket from its working context
 
-Status: Pending. Human reviewer: Svein Tore. This checklist gates release to production. Scope: [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md). Promotion needs the Ticket form, controller, origin resolver, contact choice view, route permission mapping and source-page links together. No database migration, new job or front-end build is required.
+Status: Reviewed. Svein Tore approved this checklist on 2 December 2026 (“Godkjent”). Scope: [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md). New Ticket was merged to main in [PR #421](https://github.com/SveinT83/Nexum-PSA/pull/421), merge commit bd420741. Production deployment completed on 2 December 2026. No database migration, new job or front-end build is required.
 
-- [ ] With a synthetic client, start from its header, empty Tickets tab, contact row and asset row. Confirm the expected fields, and that Cancel returns to the correct tab. Repeat from the standalone Contact and Asset cards.
-- [ ] For a contact with two valid customer/site links, choose the intended one. For an unlinked contact, confirm the explanation and empty contact. On a customer asset, check the opt-in contact and the site. On an internal asset, check that Client is empty.
-- [ ] Change client or site, correct a validation error, then save an unpublished synthetic ticket. Read back its subject, description and linked records. Check open-ticket hints with a reader and a create-only user. Confirm source buttons are absent for a user without Ticket creation rights.
+- [x] With a synthetic client, start from its header, empty Tickets tab, contact row and asset row. Confirm the expected fields, and that Cancel returns to the correct tab. Repeat from the standalone Contact and Asset cards.
+- [x] For a contact with two valid customer/site links, choose the intended one. For an unlinked contact, confirm the explanation and empty contact. On a customer asset, check the opt-in contact and the site. On an internal asset, check that Client is empty.
+- [x] Change client or site, correct a validation error, then save an unpublished synthetic ticket. Read back its subject, description and linked records. Check open-ticket hints with a reader and a create-only user. Confirm source buttons are absent for a user without Ticket creation rights.
 
-The Dev Chromium check used synthetic data and the Laravel HTTP routes with an in-memory database. It exercised all six links, Cancel, a failed context lookup and Retry, a client/site change, the suggested contact, a validation retry and the saved Ticket. A 390 px viewport also opened the correct contact from the client row. Employee manual acceptance is pending.
+The Dev Chromium check used synthetic data and the Laravel HTTP routes with an in-memory database. It exercised all six links, Cancel, a failed context lookup and Retry, a client/site change, the suggested contact, a validation retry and the saved Ticket. A 390 px viewport also opened the correct contact from the client row. Focused Dev checks passed (24 tests, 254 assertions).
+
+Production evidence: VM169 serves release 20261202-new-ticket-bd420741. A real browser signed in as a synthetic technician and created four unpublished Tickets through the installed Laravel application using an isolated SQLite database on VM169. Client header, empty Tickets tab, Contact detail and Asset detail each opened the expected form, saved and opened the new Ticket. The asset contact was explicitly selected. All four appeared in the Client Tickets tab, and a separate database read confirmed client, site, contact, asset and unpublished state. Public HTTPS health and login returned 200; anonymous staff URLs redirected to login. The synthetic login and DB were removed. FPM and worker were active after the final check.
+
+The first activation automatically rolled back after a serialized route cache failed its health check. Laravel regenerated the cache, and all 2,253 routes matched the previous definitions after normalizing framework-generated names. Rollback on VM169: `/root/nexum-pr421-20261202/switch.sh rollback`. The release manifest and verification record are stored next to that script.
 
 ## HR-2026-11-26-COMMERCIAL-MCP - Employee Commercial catalogue connection
 
