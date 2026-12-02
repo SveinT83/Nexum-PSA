@@ -10,7 +10,12 @@
 @section('pageHeader')
     <div class="d-flex justify-content-between align-items-center gap-2">
         <h1>{{ $client->name }}</h1>
-        <x-buttons.back url="{{ route('tech.clients.index') }}" class="btn btn-sm btn-outline-secondary bi bi-arrow-left mb-0">Back</x-buttons.back>
+        <div class="d-flex flex-wrap gap-2">
+            @if($client->active && auth()->user()->can('ticket.create'))
+                <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'client', 'client_id' => $client->id])" class="mb-0">New Ticket</x-buttons.addlink>
+            @endif
+            <x-buttons.back url="{{ route('tech.clients.index') }}" class="btn btn-sm btn-outline-secondary bi bi-arrow-left mb-0">Back</x-buttons.back>
+        </div>
     </div>
 @endsection
 
@@ -258,6 +263,9 @@
                                             <th>Email</th>
                                             <th>Phone</th>
                                             <th>Status</th>
+                                            @if($client->active && auth()->user()->can('ticket.create'))
+                                                <th class="text-end">Actions</th>
+                                            @endif
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -308,10 +316,15 @@
                                                         <span class="badge bg-secondary">Inactive</span>
                                                     @endif
                                                 </td>
+                                                @if($client->active && auth()->user()->can('ticket.create'))
+                                                    <td class="text-end" onclick="event.stopPropagation()">
+                                                        <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'contacts', 'client_id' => $client->id, 'source_contact_id' => $contact->id])" class="mb-0">New Ticket</x-buttons.addlink>
+                                                    </td>
+                                                @endif
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="6" class="text-center text-muted py-4">No contacts registered for this client.</td>
+                                                <td colspan="{{ $client->active && auth()->user()->can('ticket.create') ? 7 : 6 }}" class="text-center text-muted py-4">No contacts registered for this client.</td>
                                             </tr>
                                         @endforelse
                                     </tbody>
@@ -327,6 +340,11 @@
                             <div class="card-header d-flex align-items-center gap-2">
                                 <span class="fw-semibold">Tickets</span>
                                 <span class="badge text-bg-light border">{{ $clientTickets->count() }}</span>
+                                <div class="ms-auto">
+                                    @if($client->active && auth()->user()->can('ticket.create'))
+                                        <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'tickets', 'client_id' => $client->id])" class="mb-0">New Ticket</x-buttons.addlink>
+                                    @endif
+                                </div>
                             </div>
                             <div class="table-responsive">
                                 <table class="table table-sm table-hover align-middle mb-0">

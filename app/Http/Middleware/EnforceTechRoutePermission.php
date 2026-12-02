@@ -310,6 +310,7 @@ class EnforceTechRoutePermission
         'tech.tickets.messages.store' => 'ticket.reply_customer',
         'tech.tickets.time-entries.*' => 'ticket.register_time',
         'tech.tickets.create' => 'ticket.create',
+        'tech.tickets.create.context' => 'ticket.create',
         'tech.tickets.store' => 'ticket.create',
         'tech.tickets.edit' => 'ticket.update',
         'tech.tickets.update' => 'ticket.update',

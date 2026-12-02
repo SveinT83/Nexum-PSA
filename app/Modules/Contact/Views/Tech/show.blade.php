@@ -9,7 +9,10 @@
 @section('pageHeader')
     <div class="d-flex justify-content-between align-items-center">
         <h1 class="mb-0">{{ $contact->display_name }}</h1>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            @can('ticket.create')
+                <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'contact', 'source_contact_id' => $contact->id])" class="mb-0">New Ticket</x-buttons.addlink>
+            @endcan
             <x-buttons.editlink url="{{ route('tech.contacts.edit', $contact) }}" class="mb-0">Edit</x-buttons.editlink>
             <x-buttons.back url="{{ route('tech.contacts.index') }}" class="mb-0">Back</x-buttons.back>
         </div>
