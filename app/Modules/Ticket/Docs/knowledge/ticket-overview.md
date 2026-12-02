@@ -4,6 +4,15 @@ Tickets are used for support requests, lead-style requests from unknown senders,
 
 The Ticket domain is module-owned and lives under `app/Modules/Ticket`. Routes are defined in `app/Modules/Ticket/routes.php`, controllers live in `app/Modules/Ticket/Controllers`, and views live in `app/Modules/Ticket/Views`.
 
+## Create a Ticket from a client, contact or asset (Dev)
+
+Available on Dev from 2 December 2026. Production availability is pending.
+
+1. Open **Clients** and select a client. Choose **New Ticket** in the header or on the **Tickets** tab, including when the list is empty. To start with a specific contact or device, choose **New Ticket** on its row in **Contacts** or **Assets**, or open its detail page and choose **New Ticket** there. You need permission to create Tickets.
+2. Check **Client**, **Site**, **Contact** and **Asset**. A contact with multiple valid links asks you to choose the client and site. If no active link is available, check the client and decide whether to continue without that contact. An internal asset opens without a client. On a customer asset, **Use assigned contact** selects the suggested person only when you click it.
+3. Enter **Subject**. With Ticket read access, check **Open client tickets** for an existing case. Review **Customer portal** before saving. **Published** makes a client ticket available in the portal and requires Ticket update permission.
+4. Choose **Create ticket**. With Ticket read access, the saved ticket opens. **Cancel** returns to the card or client tab you came from. If validation highlights a field, correct it and submit again. Changing the client clears dependent selections while retaining the subject and description.
+
 ## Main Workflows
 
 Technicians work from the Ticket list, open a ticket, read activity, reply to customers, add internal notes, register time, reserve stock items, change workflow state, update assignment, and close the ticket when resolution requirements are met.

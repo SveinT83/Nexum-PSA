@@ -47,6 +47,7 @@
     }
 
     $assets = $query->get();
+    $canStartTicket = $client?->active && ! $site && auth()->user()?->can('ticket.create');
 
     $rmmIntegration = \App\Models\System\Integrations\Integration::where('type', 'rmm')->where('status', 'active')->first();
     $tacticalIntegration = \App\Models\System\Integrations\Integration::where('type', 'tactical_rmm')->where('status', 'active')->first();
@@ -153,6 +154,9 @@
                         Status <i class="bi {{ $sortIcon('status') }}"></i>
                     </a>
                 </th>
+                @if($canStartTicket)
+                    <th class="text-end">Actions</th>
+                @endif
             </tr>
             </thead>
             <tbody>
@@ -182,10 +186,15 @@
                     <td class="{{ blank($asset->status) ? 'text-muted' : '' }}">
                         {{ $missing($asset->status ? ucfirst($asset->status) : null) }}
                     </td>
+                    @if($canStartTicket)
+                        <td class="text-end" onclick="event.stopPropagation()">
+                            <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'assets', 'client_id' => $client->id, 'asset_id' => $asset->id])" class="mb-0">New Ticket</x-buttons.addlink>
+                        </td>
+                    @endif
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ $site ? 4 : 5 }}" class="text-center py-4 text-muted">
+                    <td colspan="{{ $site ? 4 : ($canStartTicket ? 6 : 5) }}" class="text-center py-4 text-muted">
                         <p class="mb-0 small">No assets registered.</p>
                     </td>
                 </tr>

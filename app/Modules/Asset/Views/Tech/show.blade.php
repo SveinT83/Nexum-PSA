@@ -20,7 +20,12 @@
 @section('pageHeader')
     <div class="d-flex justify-content-between align-items-center gap-2">
         <h1>{{ $asset->name }}</h1>
-        <x-buttons.back :url="route('tech.assets.index')" class="mb-0">Back</x-buttons.back>
+        <div class="d-flex flex-wrap gap-2">
+            @if((! $asset->client_id || $asset->client?->active) && auth()->user()->can('ticket.create'))
+                <x-buttons.addlink :url="route('tech.tickets.create', ['from' => 'asset', 'asset_id' => $asset->id, 'tab' => $tab])" class="mb-0">New Ticket</x-buttons.addlink>
+            @endif
+            <x-buttons.back :url="route('tech.assets.index')" class="mb-0">Back</x-buttons.back>
+        </div>
     </div>
 @endsection
 

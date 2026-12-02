@@ -13,7 +13,7 @@
 @section('pageHeader')
     <div class="d-flex justify-content-between align-items-center">
         <h1 class="mb-0">New ticket</h1>
-        <x-buttons.back url="{{ route('tech.tickets.index') }}">Back</x-buttons.back>
+        <x-buttons.back :url="$origin->returnUrl">Back</x-buttons.back>
     </div>
 @endsection
 
@@ -26,6 +26,9 @@
     <!-- -------------------------------------------------------------------------------------------------- -->
     <form method="POST" action="{{ route('tech.tickets.store') }}">
         @csrf
+        @if ($origin->notice)
+            <div class="alert alert-warning" role="status">{{ $origin->notice }}</div>
+        @endif
 
         <!-- ------------------------------------------------- -->
         <!-- Channel -->
@@ -75,15 +78,12 @@
                 <x-card.default title="Client and contact">
                     <!-- ------------------------------------------------- -->
                     <!-- Client lookup -->
-                    <!-- Changing client reloads the page so contacts and duplicate-ticket hints are server-rendered. -->
+                    <!-- Client changes refresh dependent choices while preserving the technician's draft. -->
                     <!-- ------------------------------------------------- -->
                     <div class="mb-3">
                         @php
-                            $selectedClientForInput = old('client_id')
-                                ? $clients->firstWhere('id', (int) old('client_id'))
-                                : $selectedClient;
-                            $selectedClientLabel = $selectedClientForInput
-                                ? $selectedClientForInput->name . ($selectedClientForInput->client_number ? ' (' . $selectedClientForInput->client_number . ')' : '')
+                            $selectedClientLabel = $selectedClient
+                                ? $selectedClient->name . ($selectedClient->client_number ? ' (' . $selectedClient->client_number . ')' : '')
                                 : '';
                         @endphp
 
@@ -97,7 +97,7 @@
                             placeholder="Search and select client"
                             autocomplete="off"
                         >
-                        <input id="client_id" name="client_id" type="hidden" value="{{ old('client_id', request('client_id')) }}">
+                        <input id="client_id" name="client_id" type="hidden" value="{{ $selectedClient?->id }}">
                         <datalist id="client_suggestions">
                             @foreach ($clients as $client)
                                 <option value="{{ $client->name }}@if ($client->client_number) ({{ $client->client_number }})@endif" data-id="{{ $client->id }}"></option>
@@ -112,9 +112,6 @@
                     <!-- ------------------------------------------------- -->
                     <div class="mb-3">
                         @php
-                            $selectedContact = old('contact_id')
-                                ? $contacts->firstWhere('id', (int) old('contact_id'))
-                                : $selectedContact;
                             $selectedContactLabel = $selectedContact
                                 ? $selectedContact->name . ($selectedContact->email ? ' - ' . $selectedContact->email : '')
                                 : '';
@@ -131,7 +128,7 @@
                             autocomplete="off"
                             @disabled(! $selectedClient)
                         >
-                        <input id="contact_id" name="contact_id" type="hidden" value="{{ old('contact_id', $selectedContact?->id) }}">
+                        <input id="contact_id" name="contact_id" type="hidden" value="{{ $selectedContact?->id }}">
                         <datalist id="contact_suggestions">
                             @foreach ($contacts as $contact)
                                 <option value="{{ $contact->name }}@if ($contact->email) - {{ $contact->email }}@endif" data-id="{{ $contact->id }}"></option>
@@ -149,14 +146,11 @@
                         <select id="site_id" name="site_id" class="form-select @error('site_id') is-invalid @enderror" @disabled(! $selectedClient || filled($selectedContact))>
                             <option value="">No site</option>
                             @foreach ($sites as $site)
-                                <option value="{{ $site->id }}" @selected(old('site_id', $selectedSite?->id) == $site->id)>{{ $site->name }}</option>
+                                <option value="{{ $site->id }}" @selected($selectedSite?->id == $site->id)>{{ $site->name }}</option>
                             @endforeach
                         </select>
                         @error('site_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        @if ($selectedContact)
-                            <div class="form-text">Site is set from the selected contact.</div>
-                            <input type="hidden" name="site_id" value="{{ $selectedSite?->id }}">
-                        @endif
+                        <div id="contact_site_hint" class="form-text" @if (! $selectedContact) hidden @endif>Site is set from the selected contact.</div>
                     </div>
 
                     <!-- ------------------------------------------------- -->
@@ -170,15 +164,24 @@
                             @foreach ($assetOptions->groupBy('group') as $group => $assets)
                                 <optgroup label="{{ $group }}">
                                     @foreach ($assets as $asset)
-                                        <option value="{{ $asset['id'] }}" @selected(old('asset_id') == $asset['id'])>{{ $asset['label'] }}</option>
+                                        <option value="{{ $asset['id'] }}" @selected($selectedAssetId == $asset['id'])>{{ $asset['label'] }}</option>
                                     @endforeach
                                 </optgroup>
                             @endforeach
                         </select>
-                        @error('asset_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        @if ($assetOptions->isEmpty())
-                            <div class="form-text">{{ $selectedClient ? 'No assets found for the current client/contact selection.' : 'Select a client to choose an asset.' }}</div>
+                        @if ($origin->suggestion)
+                            <button type="button" id="use_asset_contact" class="btn btn-sm btn-link px-0"
+                                data-contact="{{ $origin->suggestion->id }}" data-asset="{{ $origin->asset->id }}"
+                                @if ($selectedContact || (int) $selectedAssetId !== (int) $origin->asset->id) hidden @endif>
+                                Use assigned contact: {{ $origin->suggestion->name }}
+                            </button>
                         @endif
+                        <div id="ticket_context_error" role="alert" class="text-danger small" hidden>
+                            Could not load the selection.
+                            <button type="button" class="btn btn-sm btn-link" id="retry_ticket_context">Retry</button>
+                        </div>
+                        @error('asset_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
+
                     </div>
                 </x-card.default>
             </div>
@@ -279,6 +282,7 @@
                         <label for="customer_portal_visibility" class="form-label">Customer portal</label>
                         <select id="customer_portal_visibility" name="customer_portal_visibility" class="form-select @error('customer_portal_visibility') is-invalid @enderror">
                             @foreach(\App\Modules\Ticket\Support\TicketPortalPolicy::visibilityOptions() as $value => $label)
+                                @continue($value === 'published' && ! auth()->user()->can('ticket.update'))
                                 <option value="{{ $value }}" @selected($selectedCustomerVisibility === $value)>{{ $label }}</option>
                             @endforeach
                         </select>
@@ -386,7 +390,7 @@
         <div class="row">
             <div class="col-12">
                 <div class="d-flex justify-content-between mt-3">
-                    <x-buttons.cancel url="{{ route('tech.tickets.index') }}">Cancel</x-buttons.cancel>
+                    <x-buttons.cancel :url="$origin->returnUrl">Cancel</x-buttons.cancel>
                     <button type="submit" class="btn btn-primary">Create ticket</button>
                 </div>
             </div>
@@ -424,6 +428,11 @@
         const siteId = document.getElementById('site_id');
         const assetId = document.getElementById('asset_id');
         const openClientTickets = document.getElementById('open_client_tickets');
+        const suggestion = document.getElementById('use_asset_contact');
+        const siteHint = document.getElementById('contact_site_hint');
+        const contextError = document.getElementById('ticket_context_error');
+        const submit = clientId.form.querySelector('button[type="submit"]');
+        let revision = 0;
         const contextUrl = @json(route('tech.tickets.create.context'));
 
         function selectedOption(options, value) {
@@ -487,7 +496,7 @@
             contactLookup.placeholder = 'Search and select contact';
         }
 
-        function renderAssets(assets) {
+        function renderAssets(assets, selectedAssetId) {
             assetId.innerHTML = '';
             assetId.append(optionElement('', 'No asset'));
 
@@ -508,7 +517,7 @@
                 optgroup.label = group;
 
                 groupedAssets.forEach((asset) => {
-                    optgroup.append(optionElement(asset.id, asset.label));
+                    optgroup.append(optionElement(asset.id, asset.label, String(asset.id) === selectedAssetId));
                 });
 
                 assetId.append(optgroup);
@@ -558,91 +567,89 @@
             openClientTickets.append(list);
         }
 
-        async function loadContext({ selectedContactId = '', selectedSiteId = '' } = {}) {
-            if (!clientId.value) {
-                resetDependentFields();
-
-                if (openClientTickets) {
-                    openClientTickets.innerHTML = '<div class="text-muted small">Select a client to see open tickets before creating a new one.</div>';
-                }
-
-                return;
+        function updateSuggestion() {
+            if (suggestion) {
+                suggestion.hidden = Boolean(contactId.value) || assetId.value !== suggestion.dataset.asset;
             }
-
-            const url = new URL(contextUrl);
-            url.searchParams.set('client_id', clientId.value);
-
-            if (selectedContactId) {
-                url.searchParams.set('contact_id', selectedContactId);
-            }
-
-            if (selectedSiteId) {
-                url.searchParams.set('site_id', selectedSiteId);
-            }
-
-            const response = await fetch(url, {
-                headers: {
-                    'Accept': 'application/json',
-                },
-            });
-
-            if (!response.ok) {
-                return;
-            }
-
-            const payload = await response.json();
-
-            renderContacts(payload.contacts || []);
-            renderSites(payload.sites || [], selectedSiteId);
-            renderAssets(payload.assets || []);
-            renderOpenTickets(payload.openTickets || []);
         }
 
-        // Client selection now updates dependent fields in-place instead of refreshing the page.
-        clientLookup.addEventListener('change', async function () {
-            const option = selectedOption(clientOptions, this.value);
-            const nextClientId = option ? option.dataset.id : '';
+        async function loadContext() {
+            const current = ++revision;
+            const selectedAsset = assetId.value;
+            const url = new URL(contextUrl);
+            url.searchParams.set('client_id', clientId.value);
+            url.searchParams.set('contact_id', contactId.value);
+            url.searchParams.set('site_id', siteId.value);
 
-            clientId.value = nextClientId;
-            contactId.value = '';
+            contextError.hidden = true;
+            submit.disabled = true;
+            try {
+                const response = await fetch(url, { headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error();
+                const payload = await response.json();
+                if (current !== revision) return;
 
-            if (!nextClientId && this.value.trim() !== '') {
-                return;
+                renderContacts(payload.contacts || []);
+                contactLookup.disabled = !clientId.value;
+                if (!clientId.value) contactLookup.placeholder = 'Select a client first';
+                renderSites(payload.sites || [], payload.selectedSiteId || '');
+                renderAssets(payload.assets || [], selectedAsset);
+                renderOpenTickets(payload.openTickets || []);
+                siteHint.hidden = !contactId.value;
+                updateSuggestion();
+                submit.disabled = false;
+            } catch {
+                if (current === revision) contextError.hidden = false;
             }
+        }
 
-            await loadContext();
-        });
-
-        // While typing, clear client_id unless the visible value exactly matches a datalist option.
-        clientLookup.addEventListener('input', function () {
-            const option = selectedOption(clientOptions, this.value);
-            clientId.value = option ? option.dataset.id : '';
-        });
-
-        // Contact selection now refreshes site/assets in-place and preserves ticket details.
-        contactLookup.addEventListener('change', async function () {
-            const contactOptions = Array.from(contactSuggestions.options);
-            const option = selectedOption(contactOptions, this.value);
-            const nextContactId = option ? option.dataset.id : '';
-
-            contactId.value = nextContactId;
-
-            if (!nextContactId && this.value.trim() !== '') {
-                return;
+        // Invalidate dependent fields immediately, before a delayed response or form submit.
+        function syncClientInput() {
+            const next = selectedOption(clientOptions, clientLookup.value)?.dataset.id || '';
+            if (clientId.value !== next) {
+                ++revision;
+                clientId.value = next;
+                resetDependentFields();
+                siteHint.hidden = true;
+                if (openClientTickets) openClientTickets.replaceChildren();
+                updateSuggestion();
+                submit.disabled = true;
             }
-
-            await loadContext({ selectedContactId: nextContactId });
+            clientLookup.setCustomValidity(clientLookup.value && !next ? 'Select a client from the list.' : '');
+        }
+        clientLookup.addEventListener('input', syncClientInput);
+        clientLookup.addEventListener('change', () => {
+            syncClientInput();
+            contactLookup.setCustomValidity('');
+            loadContext();
         });
 
-        // Contact suggestions are already scoped by selected client; only exact matches should submit an ID while typing.
-        contactLookup.addEventListener('input', function () {
-            const contactOptions = Array.from(contactSuggestions.options);
-            const option = selectedOption(contactOptions, this.value);
-            contactId.value = option ? option.dataset.id : '';
+        function syncContactInput() {
+            const next = selectedOption(Array.from(contactSuggestions.options), contactLookup.value)?.dataset.id || '';
+            contactLookup.setCustomValidity(contactLookup.value && !next ? 'Select a contact from the list.' : '');
+            if (contactId.value !== next) {
+                ++revision;
+                contactId.value = next;
+                siteId.value = '';
+                submit.disabled = true;
+                updateSuggestion();
+            }
+        }
+        contactLookup.addEventListener('input', syncContactInput);
+        contactLookup.addEventListener('change', () => {
+            syncContactInput();
+            loadContext();
         });
-
-        siteId.addEventListener('change', async function () {
-            await loadContext({ selectedSiteId: this.value });
+        document.getElementById('retry_ticket_context').addEventListener('click', loadContext);
+        siteId.addEventListener('change', loadContext);
+        assetId.addEventListener('change', updateSuggestion);
+        suggestion?.addEventListener('click', () => {
+            const option = Array.from(contactSuggestions.options).find(item => item.dataset.id === suggestion.dataset.contact);
+            if (!option) return;
+            contactLookup.value = option.value;
+            contactLookup.setCustomValidity('');
+            contactId.value = option.dataset.id;
+            loadContext();
         });
 
         const normalizeTag = (value) => value.trim().replace(/\s+/g, ' ');
@@ -720,6 +727,7 @@
 <!-- Shows existing open tickets for the selected client to reduce accidental duplicate tickets. -->
 <!-- -------------------------------------------------------------------------------------------------- -->
 @section('rightbar')
+    @can('ticket.view')
     <x-card.default title="Open client tickets">
         <div id="open_client_tickets">
             @if ($selectedClient)
@@ -746,6 +754,7 @@
             @endif
         </div>
     </x-card.default>
+    @endcan
 @endsection
 
 @push('scripts')

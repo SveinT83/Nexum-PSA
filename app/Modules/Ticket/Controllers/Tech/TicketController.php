@@ -61,6 +61,7 @@ use App\Modules\Ticket\Services\TicketMutationScopeGuard;
 use App\Modules\Ticket\Services\TicketReplyContactResolver;
 use App\Modules\Ticket\Services\TicketWorkflowRuntime;
 use App\Modules\Ticket\Support\TicketAction;
+use App\Modules\Ticket\Support\TicketCreateOrigin;
 use App\Modules\Ticket\Support\TicketPortalPolicy;
 use App\Modules\Ticket\Support\TicketSolutionPolicy;
 use Illuminate\Http\JsonResponse;
@@ -72,9 +73,11 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class TicketController extends Controller
 {
@@ -134,18 +137,36 @@ class TicketController extends Controller
     ): View {
         $defaults->handle();
 
-        $selectedClientId = $request->integer('client_id') ?: null;
+        $origin = TicketCreateOrigin::fromRequest($request);
+        if ($origin->choices !== null) {
+            return view('ticket::Tech.Tickets.choose-contact-context', compact('origin'));
+        }
+
+        // A validation retry reflects the submitted context, including intentionally cleared fields.
+        $input = $request->session()->hasOldInput() ? $request->old() : [
+            'client_id' => $origin->clientId,
+            'contact_id' => $origin->contactId,
+            'site_id' => $origin->siteId,
+            'asset_id' => $origin->asset?->id ?? $request->integer('asset_id'),
+        ];
+        $input = filter_var_array($input, array_fill_keys(
+            ['client_id', 'site_id', 'contact_id', 'asset_id'], FILTER_VALIDATE_INT
+        ));
+        $selectedClientId = $input['client_id'] ?: null;
         $selectedClient = $selectedClientId
             ? Client::where('active', true)->find($selectedClientId)
             : null;
-        $selectedContactId = $request->integer('contact_id') ?: null;
-        $selectedSiteId = $request->integer('site_id') ?: null;
+        $selectedContactId = $input['contact_id'] ?? null;
+        $selectedSiteId = $input['site_id'] ?? null;
         $selectedContact = $selectedContactId && $selectedClient
             ? ClientUser::whereKey($selectedContactId)
                 ->whereHas('site', fn ($query) => $query->where('client_id', $selectedClient->id))
                 ->where('active', true)
                 ->first()
             : null;
+        if ($selectedContact && ! TicketCreateOrigin::isCurrentContactLink($selectedContact)) {
+            $selectedContact = null;
+        }
         $selectedSite = $selectedContact?->site
             ?? ($selectedSiteId && $selectedClient
                 ? ClientSite::where('client_id', $selectedClient->id)->find($selectedSiteId)
@@ -169,6 +190,8 @@ class TicketController extends Controller
                     ->orderBy('name')
                     ->get(['id', 'name', 'email', 'phone'])
                 : collect(),
+            'origin' => $origin,
+            'selectedAssetId' => $input['asset_id'] ?: null,
             'assetOptions' => $this->assetOptions($selectedClient?->id, $selectedContact?->id, $selectedSite?->id),
             'technicians' => $this->technicians(),
             'calendars' => \App\Modules\Calendar\Models\Calendar::query()
@@ -180,18 +203,25 @@ class TicketController extends Controller
             'selectedContact' => $selectedContact,
             'selectedSite' => $selectedSite,
             'defaultCustomerVisibility' => $portalPolicy->defaultCustomerVisibility(),
-            'openClientTickets' => $selectedClient
-                ? Ticket::with(['status', 'priority'])
-                    ->where('client_id', $selectedClient->id)
-                    ->whereHas('status', fn ($query) => $query->where('is_closed', false))
-                    ->latest('updated_at')
-                    ->limit(8)
-                    ->get()
-                : collect(),
+            'openClientTickets' => $this->openClientTickets($selectedClient, $request->user()),
             'customFields' => config('ticket_rules.capabilities.custom_fields.ui_write', false)
                 ? $customFieldPresenter->editableFor(new Ticket, $request->user())
                 : collect(),
         ]);
+    }
+
+    private function openClientTickets(?Client $client, User $actor): Collection
+    {
+        if (! $client || ! $actor->can('ticket.view')) {
+            return collect();
+        }
+
+        return Ticket::with(['status', 'priority'])
+            ->where('client_id', $client->id)
+            ->whereHas('status', fn ($query) => $query->where('is_closed', false))
+            ->latest('updated_at')
+            ->limit(8)
+            ->get();
     }
 
     public function createContext(Request $request): JsonResponse
@@ -230,6 +260,7 @@ class TicketController extends Controller
         $resolvedSiteId = $contact?->client_site_id ?: $siteId;
 
         return response()->json([
+            'selectedSiteId' => $resolvedSiteId,
             'sites' => ClientSite::query()
                 ->where('client_id', $client->id)
                 ->orderByDesc('is_default')
@@ -258,13 +289,7 @@ class TicketController extends Controller
                     'label' => $asset['label'],
                 ])
                 ->values(),
-            'openTickets' => Ticket::query()
-                ->with(['status', 'priority'])
-                ->where('client_id', $client->id)
-                ->whereHas('status', fn ($query) => $query->where('is_closed', false))
-                ->latest('updated_at')
-                ->limit(8)
-                ->get()
+            'openTickets' => $this->openClientTickets($client, $request->user())
                 ->map(fn (Ticket $ticket) => [
                     'key' => $ticket->ticket_key,
                     'url' => route('tech.tickets.show', $ticket),
@@ -294,10 +319,10 @@ class TicketController extends Controller
             'priority_id' => 'nullable|exists:ticket_priorities,id',
             'category_id' => ['nullable', $this->ticketCategoryRule()],
             'ticket_type_id' => 'nullable|exists:ticket_types,id',
-            'client_id' => 'nullable|exists:clients,id',
-            'site_id' => 'nullable|exists:client_sites,id',
-            'contact_id' => 'nullable|exists:client_users,id',
-            'asset_id' => 'nullable|exists:assets,id',
+            'client_id' => ['nullable', 'integer', Rule::exists('clients', 'id')->where('active', true)],
+            'site_id' => ['nullable', 'integer', Rule::exists('client_sites', 'id')->where('client_id', $request->integer('client_id'))],
+            'contact_id' => 'nullable|integer|exists:client_users,id',
+            'asset_id' => 'nullable|integer|exists:assets,id',
             'owner_id' => ['nullable', Rule::exists((new User)->getTable(), 'id')],
             'tag_names' => 'nullable|array',
             'tag_names.*' => 'nullable|string|max:80',
@@ -330,17 +355,31 @@ class TicketController extends Controller
         }
 
         if (! empty($data['contact_id']) && ! empty($data['client_id'])) {
-            $contactBelongsToClient = ClientUser::whereKey($data['contact_id'])
+            $contact = ClientUser::with(['contact', 'site'])->whereKey($data['contact_id'])
+                ->where('active', true)
+                ->when(! empty($data['site_id']), fn ($query) => $query->where('client_site_id', $data['site_id']))
                 ->whereHas('site', fn ($query) => $query->where('client_id', $data['client_id']))
-                ->exists();
+                ->first();
 
-            if (! $contactBelongsToClient) {
+            if (! $contact || ! TicketCreateOrigin::isCurrentContactLink($contact)) {
                 return back()
                     ->withErrors(['contact_id' => 'The selected contact does not belong to the selected client.'])
                     ->withInput();
             }
         }
 
+        // Validate the submitted asset before deriving a site from it.
+        if (! empty($data['asset_id'])) {
+            try {
+                $this->validateAssetScope($data['asset_id'], $data['client_id'] ?? null, $data['contact_id'] ?? null, $data['site_id'] ?? null);
+            } catch (HttpExceptionInterface $error) {
+                if ($error->getStatusCode() !== 422) {
+                    throw $error;
+                }
+
+                throw ValidationException::withMessages(['asset_id' => $error->getMessage()]);
+            }
+        }
         $data['site_id'] = $this->resolveSiteId(
             $data['client_id'] ?? null,
             $data['site_id'] ?? null,
@@ -358,10 +397,6 @@ class TicketController extends Controller
             $type = TicketType::where('is_active', true)->findOrFail($data['ticket_type_id']);
             $data['ticket_type_id'] = $type->id;
             $data['type'] = $type->slug;
-        }
-
-        if (! empty($data['asset_id'])) {
-            $this->validateAssetScope($data['asset_id'], $data['client_id'] ?? null, $data['contact_id'] ?? null, $data['site_id'] ?? null);
         }
 
         $customerPortalVisibility = $data['customer_portal_visibility'] ?? $portalPolicy->defaultCustomerVisibility();
@@ -398,8 +433,11 @@ class TicketController extends Controller
             return $ticket->refresh();
         });
 
-        return redirect()->route('tech.tickets.show', $ticket)
-            ->with('success', 'Ticket '.$ticket->ticket_key.' created.');
+        $destination = $actor->can('ticket.view')
+            ? redirect()->route('tech.tickets.show', $ticket)
+            : redirect()->route('tech.tickets.create');
+
+        return $destination->with('success', 'Ticket '.$ticket->ticket_key.' created.');
     }
 
     public function show(

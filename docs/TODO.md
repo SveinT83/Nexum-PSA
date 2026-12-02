@@ -1,5 +1,11 @@
 # tdPSA Development TODO
 
+## Contextual Ticket creation (2026-12-02)
+
+Implemented for Dev. Svein Tore owns manual acceptance and promotion. See [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md) and [HR-2026-12-02-TICKET-CONTEXT](human-review.md#hr-2026-12-02-ticket-context--create-a-ticket-from-its-working-context). Dev Knowledge article 83 and employee BookStack Ticket Overview page 409 revision 44 were read back. No migration or queue action.
+
+Manual staff acceptance and production release are pending.
+
 ## Approved issue release, 26 November 2026
 
 Svein Tore approved the Tripletex pairing and Ticket transfer (#411), scoped employee Commercial MCP (#412) and decimal cost form (#413) for Main and production. Dev tests and handbook verification are recorded in the issue RFCs and human-review entries. Employee connector read-back remains open.

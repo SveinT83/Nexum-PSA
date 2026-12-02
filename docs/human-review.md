@@ -1,5 +1,15 @@
 # Human Review Register
 
+## HR-2026-12-02-TICKET-CONTEXT — Create a Ticket from its working context
+
+Status: Pending. Human reviewer: Svein Tore. This checklist gates release to production. Scope: [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md). Promotion needs the Ticket form, controller, origin resolver, contact choice view, route permission mapping and source-page links together. No database migration, new job or front-end build is required.
+
+- [ ] With a synthetic client, start from its header, empty Tickets tab, contact row and asset row. Confirm the expected fields, and that Cancel returns to the correct tab. Repeat from the standalone Contact and Asset cards.
+- [ ] For a contact with two valid customer/site links, choose the intended one. For an unlinked contact, confirm the explanation and empty contact. On a customer asset, check the opt-in contact and the site. On an internal asset, check that Client is empty.
+- [ ] Change client or site, correct a validation error, then save an unpublished synthetic ticket. Read back its subject, description and linked records. Check open-ticket hints with a reader and a create-only user. Confirm source buttons are absent for a user without Ticket creation rights.
+
+The Dev Chromium check used synthetic data and the Laravel HTTP routes with an in-memory database. It exercised all six links, Cancel, a failed context lookup and Retry, a client/site change, the suggested contact, a validation retry and the saved Ticket. A 390 px viewport also opened the correct contact from the client row. Employee manual acceptance is pending.
+
 ## HR-2026-11-26-COMMERCIAL-MCP - Employee Commercial catalogue connection
 
 Status: In Review. Svein Tore accepted the Dev delivery and explicitly approved Main and production on 26 November. Individual employee connection checks remain open. No database migration. Related: [RFC](rfc/2026-11-26-commercial-dev-mcp.md) and [ADR](adr/2026-11-26-commercial-dev-mcp.md).
