@@ -4,9 +4,9 @@ Tickets are used for support requests, lead-style requests from unknown senders,
 
 The Ticket domain is module-owned and lives under `app/Modules/Ticket`. Routes are defined in `app/Modules/Ticket/routes.php`, controllers live in `app/Modules/Ticket/Controllers`, and views live in `app/Modules/Ticket/Views`.
 
-## Create a Ticket from a client, contact or asset (Dev)
+## Create a Ticket from a client, contact or asset
 
-Available on Dev from 2 December 2026. Production availability is pending.
+Available in production from 2 December 2026.
 
 1. Open **Clients** and select a client. Choose **New Ticket** in the header or on the **Tickets** tab, including when the list is empty. To start with a specific contact or device, choose **New Ticket** on its row in **Contacts** or **Assets**, or open its detail page and choose **New Ticket** there. You need permission to create Tickets.
 2. Check **Client**, **Site**, **Contact** and **Asset**. A contact with multiple valid links asks you to choose the client and site. If no active link is available, check the client and decide whether to continue without that contact. An internal asset opens without a client. On a customer asset, **Use assigned contact** selects the suggested person only when you click it.
