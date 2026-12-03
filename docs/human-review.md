@@ -8,6 +8,8 @@
 
 **Verification in Dev:** Using controlled identities and synthetic data, confirm personal SSO with the second factor, authenticated and denied API access, a spreadsheet import/export round trip, PDF output and a queued mail to the approved test sink. Check that a signed-in employee can open and save a Ticket and that an unauthorized customer is denied. Verify worker startup and application health after installing the reviewed lock. Record the tested release and reviewer here.
 
+The final isolated PHP 8.3.37 run discovered 4,006 unique tests. 4,005 passed, one conditional UserSecurity SSO test skipped, no failures or errors, 111,136 assertions. Both Composer audits were clear. The SSO test also ran separately with the unpublished Dev provider and its native SQLite test harness and passed 17 assertions. Ten trigger catalogue and normalization tests on that copy passed 73 assertions. Only the versioned dependency candidate enters release review.
+
 **Deployment and recovery:** Build from the exact lock with `composer install`, rebuild the release caches and restart workers using the normal release mechanism. No application migration is introduced by this PR. Roll back to the prior complete release including its vendor tree and caches. Read back health, login and worker status before reopening traffic. Production promotion has its own change approval.
 
 ## HR-2026-12-02-TICKET-CONTEXT — Create a Ticket from its working context
