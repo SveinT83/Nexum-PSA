@@ -170,6 +170,7 @@ final class AgentAccessController extends Controller
 
     private function mailStatus(Request $request, Ticket $ticket, int $communication): array
     {
+        AgentTicketRecords::assertMailOwnership($ticket);
         $resource = app(TicketEmailDraftApiController::class)->show($request, $ticket, $communication, app(MailboxAccess::class));
 
         return collect($resource->resolve($request))->only(['id', 'public_id', 'state', 'accepted_at', 'reconciled_at'])->all();
