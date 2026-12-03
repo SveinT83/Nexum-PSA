@@ -1,5 +1,11 @@
 # tdPSA Development TODO
 
+## Contextual Ticket creation (2026-12-02)
+
+Merged to main in PR #421 (bd420741). Svein Tore approved the human-review checklist on 2 December 2026. See [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md) and [HR-2026-12-02-TICKET-CONTEXT](human-review.md#hr-2026-12-02-ticket-context--create-a-ticket-from-its-working-context). Production Knowledge article 416 revision 840, Dev Knowledge article 83 revision 220 and employee BookStack Ticket Overview page 409 revision 45 were read back. No migration or queue action.
+
+Production deployment and browser verification completed on VM169 on 2 December 2026. See the human-review entry for the four synthetic Ticket checks, scope and rollback.
+
 ## Agentkontoret and direct MCP access (2026-12-01)
 
 Integration owns the [PSA implementation and review record](feature-slices/2026-12-01-agentkontoret-access.md). UserManagement owns protected non-login identity provisioning and rotation in [#417](https://github.com/SveinT83/Nexum-PSA/issues/417). Email owns the mailbox/customer authorization dependency in [Nexum Mail MCP #2](https://github.com/SveinT83/Nexum-Mail-MCP/issues/2). Production assignments remain subject to TRN-4 and TRN-3.
