@@ -269,6 +269,16 @@ final class AgentAccessTest extends TestCase
         $this->getJson($base.'catalogue', array_merge($headers, ['X-Nexum-Expected-User' => (string) $owner->id]))->assertForbidden();
         $post = fn (string $tool, array $args) => $this->postJson($base.'tools/'.$tool, ['arguments' => $args, 'task_reference' => 'TEST-1'], $headers);
         $post('nexum.tickets.list', ['client_id' => $client->id])->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $ticket->id);
+        $ticket->update(['first_response_due_at' => now()->addHour()->startOfSecond(), 'resolve_due_at' => now()->addDay()->startOfSecond()]);
+        $detail = ['client_id' => $client->id, 'ticket_id' => $ticket->id];
+        $post('nexum.tickets.get', $detail)->assertOk()->assertJsonPath('sla.available', true)
+            ->assertJsonPath('sla.first_response_due_at', $ticket->first_response_due_at->toJSON())
+            ->assertJsonPath('sla.resolve_due_at', $ticket->resolve_due_at->toJSON())->assertJsonPath('sla.resolved_at', null);
+        $priorMetadata = $ticket->metadata;
+        $ticket->update(['metadata' => ['transfer_message_cutoff' => 0]]);
+        $post('nexum.tickets.get', $detail)->assertOk()->assertJsonPath('sla.reason', 'customer_transfer')
+            ->assertJsonMissingPath('sla.resolve_due_at');
+        $ticket->update(['metadata' => $priorMetadata]);
         $post('nexum.tickets.get', ['client_id' => $client->id, 'ticket_id' => $elsewhere->id])->assertNotFound();
         $post('nexum.tickets.list', ['client_id' => $other->id])->assertForbidden();
         $post('nexum.tickets.list', ['client_id' => $client->id, 'q' => 'Fixture B'])->assertOk()->assertJsonCount(0, 'items');

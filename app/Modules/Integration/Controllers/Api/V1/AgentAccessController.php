@@ -108,7 +108,7 @@ final class AgentAccessController extends Controller
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
                 'nexum.clients.notes' => $this->clientNotes($client),
                 'nexum.tickets.list' => $this->tickets($client, $args),
-                'nexum.tickets.get' => $this->summary($this->ticket($client, $ticketId)),
+                'nexum.tickets.get' => $this->ticketDetail($this->ticket($client, $ticketId)),
                 'nexum.tickets.add_internal_note' => $this->note($principal, $request->user(), $this->ticket($client, $ticketId, true), $args, $correlation, $data['task_reference'] ?? null),
                 'nexum.tickets.note_receipt' => $this->receipt($principal->id, $client, $args['idempotency_key'], $object),
                 'nexum.mail.ticket_delivery_status' => $this->mailStatus($request, $this->ticket($client, $ticketId), (int) $args['communication_id']),
@@ -161,6 +161,18 @@ final class AgentAccessController extends Controller
         $query->select(['id', 'name', 'client_number'])->whereIn('id', $grantedCustomers);
 
         return AgentRecordPage::read($query, ['name', 'client_number'], $args, static fn (Client $client): array => $client->only(['id', 'name', 'client_number']));
+    }
+
+    private function ticketDetail(Ticket $ticket): array
+    {
+        $summary = $this->summary($ticket);
+        if (array_key_exists('transfer_message_cutoff', $ticket->metadata ?? [])) {
+            return $summary + ['sla' => ['available' => false, 'reason' => 'customer_transfer']];
+        }
+
+        return $summary + ['sla' => ['available' => true] + $ticket->only([
+            'first_response_due_at', 'first_responded_at', 'resolve_due_at', 'resolved_at',
+        ])];
     }
 
     private function summary(Ticket $ticket): array
