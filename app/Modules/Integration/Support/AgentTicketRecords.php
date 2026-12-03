@@ -3,8 +3,10 @@
 namespace App\Modules\Integration\Support;
 
 use App\Modules\Task\Services\TaskApiScope;
+use App\Modules\Ticket\Controllers\Api\V1\TicketLifecycleController;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Resources\Api\V1\TicketTimeEntryResource;
+use App\Modules\Ticket\Services\TicketAssignmentEngine;
 use App\Modules\Ticket\Services\TicketWorkflowRuntime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -28,11 +30,18 @@ final class AgentTicketRecords
         }
         $result['nexum.tickets.workflow_options'] = ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read the workflow transition keys, availability and terminal status currently calculated for this customer ticket.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
 
+        $result['nexum.tickets.assignment_preview'] = ['permission' => 'ticket.assign', 'pack' => 'service', 'description' => 'Preview whether native assignment is allowed on this ticket and the technician currently selected by its rules. The preview leaves assignment history unchanged. Use its revision for tickets.assign.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
+
         return $result;
     }
 
     public static function read(string $name, Ticket $ticket, array $args, Request $request): array
     {
+        if ($name === 'nexum.tickets.assignment_preview') {
+            $preview = app(TicketLifecycleController::class)->assignmentPreview($request, $ticket, app(TicketAssignmentEngine::class))->getData(true)['data'];
+
+            return \Illuminate\Support\Arr::only($preview, ['ticket_id', 'current_owner_id', 'planned_owner_id', 'allowed']) + ['revision' => AgentTicketCommands::revision($ticket)];
+        }
         if ($name === 'nexum.tickets.workflow_options') {
             $options = app(TicketWorkflowRuntime::class)->availableTransitionDecisions($ticket);
 

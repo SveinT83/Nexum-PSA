@@ -102,6 +102,7 @@ final class AgentAccessController extends Controller
             }
             $ticketId = isset($args['ticket_id']) ? (int) $args['ticket_id'] : null;
             $result = match ($tool) {
+                'nexum.tasks.children', 'nexum.tasks.dependencies' => AgentCustomerRecords::relatedTasks($tool, $args, $request->user(), $principal),
                 'nexum.clients.list','nexum.leads.list' => $this->clients($principal, $args, $tool),
                 'nexum.leads.get' => app(\App\Modules\Sales\Actions\SalesLeadWorkflow::class)->leadCandidateQuery()->findOrFail($client)->only(['id', 'name', 'client_number', 'lead_temperature', 'sales_category_id']),
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),

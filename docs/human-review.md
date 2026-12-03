@@ -20,6 +20,8 @@ The first activation automatically rolled back after a serialized route cache fa
 
 ## HR-2026-12-01-AGENTKONTORET-DIRECT — Customer-scoped direct MCP access
 
+- [ ] On controlled data, verify that private and other-customer tasks are absent from both dependency and child pages. With a ticket supervisor, preview the rule-selected technician, apply once, reconcile the receipt and check native ownership and the recorded actor.
+
 Draft Dev review candidate in [PSA #418](https://github.com/SveinT83/Nexum-PSA/pull/418) and [adapter #4](https://github.com/SveinT83/Nexum-PSA-MPC/pull/4). Isolated tests used synthetic identities and customers. The [feature record](feature-slices/2026-12-01-agentkontoret-access.md) describes the native contract and the [operations runbook](https://github.com/SveinT83/Nexum-PSA-MPC/blob/feat/agentkontoret-direct/docs/AGENTKONTORET.md) covers the adapter.
 
 - [ ] Integration and UserManagement reconcile the canonical Dev changes and exercise the safeguarded identity and credential lifecycle in #417 on approved test accounts.

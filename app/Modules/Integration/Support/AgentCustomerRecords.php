@@ -14,9 +14,11 @@ use App\Modules\Sales\Models\SalesActivity;
 use App\Modules\Sales\Models\SalesOpportunity;
 use App\Modules\Sales\Models\SalesQuote;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Models\TaskDependency;
 use App\Modules\Task\Services\TaskApiScope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use stdClass;
 
 /** Explicit projections. Neither table names, relations, filters nor columns come from the client. */
 final class AgentCustomerRecords
@@ -53,6 +55,35 @@ final class AgentCustomerRecords
         }
 
         return $definitions;
+    }
+
+    /** @param array{client_id: int, task_id: int, after?: int, limit?: int} $args */
+    public static function relatedTasks(string $name, array $args, User $actor, stdClass $principal): array
+    {
+        $scope = app(TaskApiScope::class);
+        $client = (int) $args['client_id'];
+        $visible = $scope->visible(Task::query()->where('client_id', $client), $actor);
+        $parent = (clone $visible)->findOrFail($args['task_id']);
+        $scope->assert($parent, $actor);
+        $grants = AgentAccessIdentity::grants($principal)->where('tool', $name)->where('client_id', $client);
+        if (! (clone $grants)->where('object_id', 0)->exists()) {
+            $visible->whereIn('id', $grants->select('object_id'));
+        }
+        if ($name === 'nexum.tasks.children') {
+            return AgentRecordPage::read($visible->where('parent_id', $parent->id), [], $args, function (Task $child) use ($scope, $actor): array {
+                $scope->assert($child, $actor);
+
+                return $child->only(self::RECORDS['tasks'][5]);
+            });
+        }
+        $dependencies = TaskDependency::query()->where('task_id', $parent->id)
+            ->whereIn('depends_on_task_id', $visible->select('id'))->with('dependsOnTask');
+
+        return AgentRecordPage::read($dependencies, [], $args, function (TaskDependency $edge) use ($scope, $actor): array {
+            $scope->assert($edge->dependsOnTask, $actor);
+
+            return $edge->only(['id', 'dependency_type', 'is_required']) + ['target' => $edge->dependsOnTask->only(['id', 'title'])];
+        });
     }
 
     public static function read(string $name, array $args, User $actor): array

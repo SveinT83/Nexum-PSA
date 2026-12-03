@@ -8,6 +8,8 @@ final class AgentToolCatalogue
     public static function definitions(): array
     {
         return [
+            'nexum.tasks.dependencies' => ['permission' => 'task.view', 'pack' => 'projects', 'description' => 'List dependencies of one customer task. Both tasks must be visible and granted for this operation. Use next_after to page by dependency ID.', 'fields' => ['client_id' => 'id', 'task_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']],
+            'nexum.tasks.children' => ['permission' => 'task.view', 'pack' => 'projects', 'description' => 'List visible and granted child tasks under one customer task. Use next_after to page by child task ID.', 'fields' => ['client_id' => 'id', 'task_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']],
             'nexum.clients.notes' => ['permission' => 'client.view', 'pack' => 'customers', 'description' => 'Read one granted customer’s internal notes and their current PSA revision for a conditional update.', 'fields' => ['client_id' => 'id']],
             'nexum.leads.list' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Find eligible leads using the native Sales lead criteria and the active listing grants for this identity. Search the name or customer number. Use next_after for the next page.', 'fields' => ['after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']],
             'nexum.leads.get' => ['permission' => 'sales.lead_manage', 'pack' => 'sales', 'description' => 'Read the granted customer as an eligible lead, including the current sales category and lead temperature.', 'fields' => ['client_id' => 'id']],
@@ -57,6 +59,6 @@ final class AgentToolCatalogue
 
         return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
             'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost'], true), 'idempotentHint' => true, 'openWorldHint' => $name === 'nexum.tickets.reply']];
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost'], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply'], true)]];
     }
 }

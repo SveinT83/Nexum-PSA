@@ -393,11 +393,48 @@ final class AgentAccessTest extends TestCase
         $ticketArgs = ['client_id' => $client->id, 'ticket_id' => $ticket->id];
         $billingTicket = app(StoreTicket::class)->handle(['client_id' => $client->id, 'subject' => 'Billing fixture'], $owner);
         $billingArgs = ['client_id' => $client->id, 'ticket_id' => $billingTicket->id];
+        $assignee = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $rule = \App\Modules\Ticket\Models\TicketAssignmentRule::create(['name' => 'Direct assignment fixture', 'weight' => 1,
+            'conditions_json' => [], 'action_type' => 'assign_user', 'action_value' => $assignee->id, 'is_active' => true]);
+        $preview = $post('nexum.tickets.assignment_preview', $billingArgs)->assertOk()
+            ->assertJsonPath('allowed', true)->assertJsonPath('planned_owner_id', $assignee->id)->json();
+        $this->assertSame(0, (int) $rule->refresh()->hit_count);
+        $assignment = $billingArgs + ['idempotency_key' => (string) Str::uuid(), 'expected_revision' => $preview['revision']];
+        $post('nexum.tickets.assign', array_merge($assignment, ['expected_revision' => str_repeat('0', 64)]))->assertConflict();
+        $post('nexum.tickets.assign', $assignment + ['owner_id' => $owner->id])->assertUnprocessable();
+        $assigned = $post('nexum.tickets.assign', $assignment)->assertOk()->assertJsonPath('object_id', $billingTicket->id)->json();
+        $post('nexum.tickets.assign', $assignment)->assertExactJson($assigned);
+        $post('nexum.tickets.assign_receipt', ['client_id' => $client->id, 'idempotency_key' => $assignment['idempotency_key']])->assertExactJson($assigned);
+        $this->assertSame($assignee->id, $billingTicket->refresh()->owner_id);
+        $this->assertSame(1, $rule->refresh()->hit_count);
+        $this->assertSame($actor->id, $billingTicket->events()->where('type', 'api_assignment_confirmed')->sole()->actor_id);
+        $rule->update(['is_active' => false]);
         $privateTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Private fixture', 'visibility' => \App\Modules\Task\Models\Task::VISIBILITY_PRIVATE], $owner, $billingTicket);
         $billing = ['ticket_id' => $billingTicket->id, 'user_id' => $owner->id, 'type' => 'task_billing', 'work_date' => now()->toDateString(), 'minutes' => 10, 'billable' => true];
         \App\Modules\Ticket\Models\TicketTimeEntry::create($billing + ['task_id' => $privateTask->id]);
         $post('nexum.tickets.time_entries', $billingArgs)->assertOk()->assertJsonCount(0, 'items');
         $visibleTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Shared fixture'], $owner, $billingTicket);
+        $storeTask = app(\App\Modules\Task\Actions\StoreTask::class);
+        $parent = $storeTask->handle(['title' => 'Delivery'], $owner, $billingTicket);
+        $foreignTask = $storeTask->handle(['title' => 'Other customer project'], $owner, $elsewhere);
+        $secondChild = $storeTask->handle(['title' => 'Second work item'], $owner, $billingTicket);
+        foreach ([$privateTask, $foreignTask, $visibleTask, $secondChild] as $target) {
+            $target->forceFill(['parent_id' => $parent->id])->save();
+            $parent->dependencies()->create(['depends_on_task_id' => $target->id, 'dependency_type' => 'blocks_completion', 'is_required' => true]);
+        }
+        foreach (['nexum.tasks.children' => 'id', 'nexum.tasks.dependencies' => 'target.id'] as $name => $path) {
+            $relationArgs = ['client_id' => $client->id, 'task_id' => $parent->id, 'limit' => 1];
+            $firstPage = $post($name, $relationArgs)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.'.$path, $visibleTask->id);
+            $post($name, $relationArgs + ['after' => $firstPage->json('next_after')])->assertOk()->assertJsonCount(1, 'items')
+                ->assertJsonPath('items.0.'.$path, $secondChild->id)->assertJsonPath('next_after', null);
+            $grant = ['principal_id' => $principal, 'client_id' => $client->id, 'tool' => $name];
+            DB::table('mcp_tool_grants')->where($grant)->update(['object_id' => $parent->id]);
+            $post($name, $relationArgs)->assertOk()->assertExactJson(['items' => [], 'next_after' => null]);
+            DB::table('mcp_tool_grants')->insert($grant + ['object_id' => $secondChild->id]);
+            $post($name, $relationArgs)->assertOk()->assertJsonCount(1, 'items')
+                ->assertJsonPath('items.0.'.$path, $secondChild->id)->assertJsonPath('next_after', null);
+            $post($name, array_merge($relationArgs, ['task_id' => $visibleTask->id]))->assertForbidden();
+        }
         $visibleEntry = \App\Modules\Ticket\Models\TicketTimeEntry::create($billing + ['task_id' => $visibleTask->id]);
         $post('nexum.tickets.time_entries', $billingArgs)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $visibleEntry->id);
         foreach (['workflow_options', 'conversation', 'attachments', 'cost_entries', 'time_entries', 'planned_lines'] as $record) {
