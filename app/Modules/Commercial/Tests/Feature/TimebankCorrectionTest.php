@@ -206,7 +206,8 @@ class TimebankCorrectionTest extends TestCase
     {
         $context = app(\App\Modules\WorkContext\Actions\ResolveWorkContext::class)->fromClientId($this->client->id);
         $ticket = Ticket::factory()->create(['client_id' => $this->client->id, 'work_context_id' => $context->id]);
-        $task = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Actual work retained'], $this->actor, $ticket);
+        $other = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $task = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Actual work retained', 'assigned_to' => $this->actor->id], $other, $ticket);
         $actual = \App\Modules\Task\Models\TaskTimeEntry::create(['task_id' => $task->id,
             'user_id' => $this->actor->id, 'source_type' => 'manual', 'work_date' => '2026-11-01',
             'minutes' => 5, 'billable' => true, 'note' => 'Five actual minutes']);
@@ -226,9 +227,9 @@ class TimebankCorrectionTest extends TestCase
         $this->assertSame(30, $report['entries']->firstWhere('source', 'ticket')['gross_basis_minutes']);
         $input['source_type'] = 'ticket';
         $this->postJson($this->url('reversal-preview'), $input)->assertOk()->assertJsonPath('data.allowed', false);
-        $other = User::factory()->create(['status' => User::STATUS_ACTIVE]);
         $task->forceFill(['visibility' => \App\Modules\Task\Models\Task::VISIBILITY_PRIVATE,
-            'created_by' => $other->id, 'assigned_to' => $other->id])->save();
+            'assigned_to' => $other->id])->save();
+        $this->assertSame($other->id, $task->fresh()->created_by);
         $this->postJson($this->url('reversal-preview'), $input)->assertNotFound();
     }
 

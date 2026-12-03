@@ -1613,7 +1613,9 @@ class LeadIntelligenceModuleTest extends TestCase
         $this->assertSame('failed', $run->summary_json['completion_reason']);
         $this->assertFalse($run->summary_json['target_reached']);
         $this->assertStringContainsString('AI discovery planning failed', $run->summary_json['errors'][0]);
-        $this->assertStringContainsString('Provider returned an empty response', $run->summary_json['errors'][0]);
+        $this->assertStringContainsString('The AI service returned an unusable response.', $run->summary_json['errors'][0]);
+        $this->assertMatchesRegularExpression('/Reference: [0-9a-f-]{36}$/i', $run->summary_json['errors'][0]);
+        $this->assertStringNotContainsString('Provider returned an empty response', $run->summary_json['errors'][0]);
     }
 
     #[Test]

@@ -91,7 +91,7 @@ class ClientsApiParityTest extends TestCase
     }
 
     #[Test]
-    public function composite_creation_replays_one_client_site_and_canonical_contact_without_copying_billing_email(): void
+    public function ordinary_composite_creation_replays_one_client_with_the_submitted_contact_as_default_invoice_recipient(): void
     {
         $body = ['name' => 'Composite API Client', 'site' => ['name' => 'Main', 'zip' => '0123'], 'primary_contact' => ['display_name' => 'Primary person', 'email' => 'primary@example.test']];
         $headers = $this->headers('composite-creation-key');
@@ -101,7 +101,7 @@ class ClientsApiParityTest extends TestCase
         $this->assertDatabaseCount('client_sites', 1);
         $this->assertDatabaseCount('contacts', 1);
         $this->assertDatabaseCount('client_users', 1);
-        $this->assertNull(Client::findOrFail($first)->billing_email);
+        $this->assertSame($body['primary_contact']['email'], Client::findOrFail($first)->billing_email);
         $this->assertSame('0123', ClientSite::first()->zip);
         $this->postJson('/api/v1/clients', $body + ['notes' => 'Another payload'], $headers)->assertConflict();
         $this->assertDatabaseCount('clients', 1);
