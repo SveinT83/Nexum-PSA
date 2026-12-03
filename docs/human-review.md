@@ -4,7 +4,7 @@
 
 **Status:** Pending human verification. Svein approved preparing the dedicated Dev PR and running the complete regression on 3 December 2026. The change owner tracks evidence in [PSA #420](https://github.com/SveinT83/Nexum-PSA/issues/420).
 
-**Scope:** The shared Composer lock updates eleven production packages and adds two JWT subpackages. The root requirements are unchanged. The candidate audit on 3 December found zero advisories for both production and development installations. PHP 8.3 must satisfy the complete locked platform requirements.
+**Scope:** The shared Composer lock updates the eleven packages with published advisories plus Laravel Sanctum, and adds two JWT subpackages. The root requirements are unchanged. The first candidate passed the lock audit but failed the stateful API request immediately following a successful OIDC login. The prior lock passed that same test. Laravel 12.75 stores a derived password hash in the session, and Sanctum 4.2.0 compared it with the raw stored hash. The candidate now uses Sanctum 4.5.0. Human verification must include a stateful request after real employee sign-in and revocation after logout.
 
 **Verification in Dev:** Using controlled identities and synthetic data, confirm personal SSO with the second factor, authenticated and denied API access, a spreadsheet import/export round trip, PDF output and a queued mail to the approved test sink. Check that a signed-in employee can open and save a Ticket and that an unauthorized customer is denied. Verify worker startup and application health after installing the reviewed lock. Record the tested release and reviewer here.
 
