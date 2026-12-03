@@ -1,5 +1,15 @@
 # Human Review Register
 
+## HR-2026-12-03-PSA-COMPOSER-420 — Shared PHP dependency update
+
+**Status:** Pending human verification. Svein approved preparing the dedicated Dev PR and running the complete regression on 3 December 2026. The change owner tracks evidence in [PSA #420](https://github.com/SveinT83/Nexum-PSA/issues/420).
+
+**Scope:** The shared Composer lock updates eleven production packages and adds two JWT subpackages. The root requirements are unchanged. The candidate audit on 3 December found zero advisories for both production and development installations. PHP 8.3 must satisfy the complete locked platform requirements.
+
+**Verification in Dev:** Using controlled identities and synthetic data, confirm personal SSO with the second factor, authenticated and denied API access, a spreadsheet import/export round trip, PDF output and a queued mail to the approved test sink. Check that a signed-in employee can open and save a Ticket and that an unauthorized customer is denied. Verify worker startup and application health after installing the reviewed lock. Record the tested release and reviewer here.
+
+**Deployment and recovery:** Build from the exact lock with `composer install`, rebuild the release caches and restart workers using the normal release mechanism. No application migration is introduced by this PR. Roll back to the prior complete release including its vendor tree and caches. Read back health, login and worker status before reopening traffic. Production promotion has its own change approval.
+
 ## HR-2026-12-02-TICKET-CONTEXT — Create a Ticket from its working context
 
 Status: Reviewed. Svein Tore approved this checklist on 2 December 2026 (“Godkjent”). Scope: [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md). New Ticket was merged to main in [PR #421](https://github.com/SveinT83/Nexum-PSA/pull/421), merge commit bd420741. Production deployment completed on 2 December 2026. No database migration, new job or front-end build is required.
