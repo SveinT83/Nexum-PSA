@@ -14,6 +14,7 @@ use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Ticket\Actions\StoreTicket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
@@ -71,7 +72,42 @@ final class AgentTicketMailboxTest extends TestCase
         $invoke('placement', ['placement_id' => $hidden->id])->assertNotFound();
         $invoke('ticket_conversation', ['conversation_id' => $thread->id])->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $allowed->id)->assertJsonPath('next_after', null);
         $invoke('placement_thread', ['placement_id' => $allowed->id])->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $allowed->id);
+        Storage::fake('local');
+        $bytes = str_repeat('a', 512 * 1024).'tail';
+        $path = 'email/attachments/direct-test/data.bin';
+        Storage::disk('local')->put($path, $bytes);
+        $file = $allowed->message->attachments()->create(['filename' => 'part.bin', 'content_type' => 'application/octet-stream',
+            'size_bytes' => strlen($bytes), 'disk' => 'local', 'path' => $path]);
+        $args = ['placement_id' => $allowed->id, 'attachment_id' => $file->id];
+        $first = $invoke('download_attachment', $args)->assertOk()->assertJsonPath('next_offset', 512 * 1024)->assertJsonMissingPath('path')->json();
+        $next = $invoke('download_attachment', $args + ['offset' => $first['next_offset']])->assertOk()->assertJsonPath('next_offset', null)->json();
+        $this->assertSame($bytes, base64_decode($first['content_base64'], true).base64_decode($next['content_base64'], true));
+        $invoke('download_attachment', $args + ['offset' => strlen($bytes) + 1])->assertUnprocessable();
+        $invoke('download_attachment', array_replace($args, ['placement_id' => $foreign->id]))->assertNotFound();
+        $placement = ['placement_id' => $allowed->id];
+        $open = $placement + ['idempotency_key' => (string) Str::uuid()];
+        $setRead = $placement + ['read' => true, 'idempotency_key' => (string) Str::uuid()];
+        $invoke('record_opened', $open)->assertForbidden();
+        foreach (['record_opened', 'record_opened_receipt', 'set_read_state', 'set_read_state_receipt'] as $name) {
+            DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $client->id, 'object_id' => $ticket->id, 'tool' => 'nexum.mail.'.$name]);
+        }
+        $invoke('placement_awareness', $placement)->assertOk()->assertJsonCount(0, 'data.opened_by');
+        $invoke('record_opened', array_replace($open, ['placement_id' => $foreign->id]))->assertNotFound();
+        $invoke('record_opened', array_replace($open, ['placement_id' => $hidden->id]))->assertNotFound();
+        $receipt = $invoke('record_opened', $open)->assertOk()->assertJsonPath('data.opened_count', 1)->json();
+        $invoke('record_opened', $open)->assertOk()->assertExactJson($receipt);
+        $invoke('placement_awareness', $placement)->assertOk()->assertJsonPath('data.opened_by.0.user_id', $actor->id)->assertJsonPath('data.opened_by.0.opened_count', 1);
+        $invoke('set_read_state', $setRead)->assertOk()->assertJsonPath('data.is_unread', false)->assertJsonPath('data.provider_status', 'not_requested');
+        $invoke('set_read_state', array_replace($setRead, ['read' => false]))->assertConflict();
+        $invoke('set_read_state', array_replace($setRead, ['read' => false, 'idempotency_key' => (string) Str::uuid()]))->assertOk()->assertJsonPath('data.is_unread', true);
+        $lookup = ['idempotency_key' => $open['idempotency_key'], 'scope_id' => $ticket->id];
+        $receiptCall = fn () => $this->postJson('/api/v1/agent-access/tools/nexum.mail.record_opened_receipt',
+            ['arguments' => ['client_id' => $client->id] + $lookup], $headers);
+        $receiptCall()->assertOk()->assertExactJson($receipt);
         $grant->delete();
+        $invoke('download_attachment', $args)->assertNotFound();
+        $receiptCall()->assertNotFound();
+        $invoke('record_opened', $open)->assertNotFound();
         $invoke('placement', ['placement_id' => $allowed->id])->assertNotFound();
         $ticket->update(['metadata' => ['transfer_message_cutoff' => 1]]);
         $invoke('ticket_placements')->assertForbidden();

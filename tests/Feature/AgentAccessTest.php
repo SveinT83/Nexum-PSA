@@ -112,6 +112,7 @@ final class AgentAccessTest extends TestCase
                     $property['type'] === 'boolean' => false,
                     $property['type'] === ['integer', 'null'] => null,
                     $field === 'expected_revision' => str_repeat('0', 64),
+                    $field === 'slug' => 'controlled-fixture',
                     default => 'controlled fixture',
                 };
             }
@@ -379,10 +380,11 @@ final class AgentAccessTest extends TestCase
         $post('nexum.clients.update_notes_receipt', ['client_id' => $client->id, 'idempotency_key' => $notes['idempotency_key']])->assertExactJson($savedNotes);
         $post('nexum.clients.notes', ['client_id' => $client->id])->assertOk()->assertJsonPath('notes', $notes['notes']);
         $this->travel(61)->seconds();
-        foreach (['sites', 'contacts', 'opportunities', 'quotes', 'sales_activities', 'contracts', 'orders', 'assets', 'tasks'] as $kind) {
+        foreach (['sites', 'contacts', 'opportunities', 'quotes', 'sales_activities', 'contracts', 'assets', 'tasks'] as $kind) {
             $post('nexum.'.$kind.'.list', ['client_id' => $client->id])->assertOk()->assertJsonStructure(['items', 'next_after']);
             $post('nexum.'.$kind.'.list', ['client_id' => $other->id])->assertForbidden();
         }
+        $post('nexum.orders.list', ['client_id' => $client->id])->assertForbidden();
         $post('nexum.reports.ticket_status_counts', ['client_id' => $client->id, 'from' => now()->toDateString(), 'through' => now()->toDateString()])
             ->assertOk()->assertJsonPath('counts.0.count', 1);
         $post('nexum.mail.ticket_delivery_status', ['client_id' => $client->id, 'ticket_id' => $ticket->id, 'communication_id' => 999999])->assertNotFound();

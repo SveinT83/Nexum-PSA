@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\Storage;
 final class AgentTicketRecords
 {
     private const ATTACHMENT_FIELDS = ['id', 'ticket_message_id', 'filename', 'content_type', 'size_bytes'];
-    private const ATTACHMENT_CHUNK_BYTES = 512 * 1024;
 
     private const RECORDS = [
         'nexum.tickets.conversation' => ['service', 'List current-customer ticket replies and internal notes in message order.', ['id', 'type', 'visibility', 'author_id', 'author_type', 'body', 'created_at']],
@@ -185,23 +184,8 @@ final class AgentTicketRecords
         $disk = Storage::disk('local');
         abort_unless(($attachment->disk ?: 'local') === 'local' && $attachment->path && $disk->exists($attachment->path), 404);
         $stream = $disk->readStream($attachment->path);
-        abort_unless(is_resource($stream), 404);
-        try {
-            $size = fstat($stream)['size'] ?? null;
-            abort_unless(is_int($size), 503);
-            abort_if($offset > $size, 422);
-            abort_unless(fseek($stream, $offset) === 0, 503);
-            $content = stream_get_contents($stream, self::ATTACHMENT_CHUNK_BYTES);
-            abort_unless(is_string($content) && strlen($content) === min(self::ATTACHMENT_CHUNK_BYTES, $size - $offset), 503);
-        } finally {
-            fclose($stream);
-        }
-        $next = $offset + strlen($content);
 
-        return array_replace($attachment->only(self::ATTACHMENT_FIELDS), [
-            'size_bytes' => $size, 'offset' => $offset, 'content_base64' => base64_encode($content),
-            'next_offset' => $next < $size ? $next : null,
-        ]);
+        return array_replace($attachment->only(self::ATTACHMENT_FIELDS), AgentFileChunk::read($stream, $offset));
     }
 
     public static function assertMailOwnership(Ticket $ticket): void

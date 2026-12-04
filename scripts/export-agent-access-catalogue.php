@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 use App\Modules\Integration\Support\AgentManagementTools;
+use App\Modules\Integration\Support\AgentCalendarTools;
+use App\Modules\Integration\Support\AgentPublicDiscovery;
+use App\Modules\Integration\Support\AgentEconomyOrders;
+use App\Modules\Integration\Support\AgentKnowledgeArticles;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeReports;
+use App\Modules\Integration\Support\AgentManualAssets;
 use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentRiskTools;
+use App\Modules\Integration\Support\AgentStoragePurchases;
 use App\Modules\Integration\Support\AgentSalesLeadTools;
 use App\Modules\Integration\Support\AgentSalesOpportunityTools;
 use App\Modules\Integration\Support\AgentToolCatalogue;
@@ -24,9 +30,10 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $tools = [];
 $routes = [];
 foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, AgentCommercialRecords::class,
-    AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentClientTimeReports::class, AgentTicketMailbox::class,
+    AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
     AgentExternalTicketCommands::class, AgentTimebankCommands::class, AgentRiskTools::class, AgentContractDrafts::class,
-    AgentTicketDocumentation::class, AgentTicketLinkedRecords::class, AgentClientProfileTools::class] as $group) {
+    AgentTicketDocumentation::class, AgentTicketLinkedRecords::class, AgentClientProfileTools::class, AgentEconomyOrders::class,
+    AgentPublicDiscovery::class, AgentCalendarTools::class, AgentKnowledgeArticles::class, AgentStoragePurchases::class] as $group) {
     $declarations = $group::nativeOperations();
     if (array_intersect_key($routes, $declarations)) {
         throw new LogicException('Duplicate tool mapping in '.$group);

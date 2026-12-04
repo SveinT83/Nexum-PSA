@@ -56,6 +56,9 @@ final class AgentCustomerRecords
         $definitions = [];
         foreach (self::RECORDS as $key => [$model,$relation,$permission,$pack,$label,$columns]) {
             $base = ['permission' => $permission, 'pack' => $pack];
+            if ($model === EconomyOrder::class) {
+                $base['principal_kinds'] = ['employee'];
+            }
             $definitions['nexum.'.$key.'.list'] = $base + [
                 'description' => "List {$label} for one granted customer. Search literally in ".implode(', ', self::SEARCH[$key]).'. Sort by ID using direction. Keep the same filters and supply next_after as after on the next page.',
                 'fields' => ['client_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?', 'direction' => 'direction?']];

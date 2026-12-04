@@ -7,6 +7,8 @@ use App\Models\Risk\RiskAssessment;
 use App\Models\Risk\RiskItem;
 use App\Models\Risk\RiskItemUpdate;
 use App\Modules\Risk\Actions\ApproveRiskAssessment;
+use App\Modules\Risk\Actions\DeleteRiskItemUpdate;
+use App\Modules\Risk\Actions\DeleteRiskRecord;
 use App\Modules\Risk\Actions\RenderRiskPdf;
 use App\Modules\Risk\Actions\StoreRiskAssessment;
 use App\Modules\Risk\Actions\StoreRiskItem;
@@ -28,6 +30,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use stdClass;
 use Symfony\Component\HttpFoundation\InputBag;
 
 final class AgentRiskTools
@@ -44,6 +48,12 @@ final class AgentRiskTools
 
     private const PDF_SIZE_LIMIT = 192 * 1024;
 
+    private const DELETIONS = [
+        'nexum.risk.delete_assessment' => 'risk_assessment_id',
+        'nexum.risk.delete_item' => 'risk_item_id',
+        'nexum.risk.delete_item_update' => 'risk_update_id',
+    ];
+
     private const RESULT_TARGETS = [
         'nexum.risk.create_assessment' => 'risk_assessment_id',
         'nexum.risk.update_assessment' => 'risk_assessment_id',
@@ -51,7 +61,11 @@ final class AgentRiskTools
         'nexum.risk.create_item' => 'risk_item_id',
         'nexum.risk.update_item' => 'risk_item_id',
         'nexum.risk.add_item_update' => 'risk_update_id',
-    ];
+    ] + self::DELETIONS;
+
+    private const RESOURCE_TYPES = ['risk_assessment_id' => 'assessment', 'risk_item_id' => 'item', 'risk_update_id' => 'update'];
+
+    private const DELETED_UPDATE_SCOPE = '_risk_deleted_update_scope';
 
     public static function reads(): array
     {
@@ -72,6 +86,10 @@ final class AgentRiskTools
             'nexum.risk.item_context' => $base + ['description' => 'Read the revision and fields governed by history for a granted risk item.', 'fields' => $client + self::ITEM],
             'nexum.risk.item_updates' => $base + ['description' => 'Read the update history of the granted risk item in ID order. Use next_after to continue.', 'fields' => $client + self::ITEM + $page],
             'nexum.risk.item_update' => $base + ['description' => 'Read one granted update and revision from a risk item history.', 'fields' => $client + self::UPDATE],
+            'nexum.risk.operation' => $base + [
+                'description' => 'Read a committed direct MCP Risk operation by its receipt ID. Requires the same original identity, customer and current command grant.',
+                'fields' => $client + ['receipt_id' => 'uuid'],
+            ],
         ];
     }
 
@@ -81,6 +99,8 @@ final class AgentRiskTools
         $classification = ['description' => 'nullable_note?', 'recommended_actions' => 'nullable_note?', 'conclusion' => 'nullable_note?',
             'category_id' => 'nullable_id?', 'next_review_at' => 'nullable_date?'];
         $scoring = ['likelihood' => 'risk_score?', 'impact' => 'risk_score?', 'status' => 'risk_item_status?'];
+        $delete = ['permission' => 'risk.delete', 'destructive' => true] + self::EMPLOYEE;
+        $confirmation = $revision + ['confirm_delete' => 'boolean'];
 
         return [
             'nexum.risk.create_assessment' => ['permission' => 'risk.create'] + self::EMPLOYEE + [
@@ -107,6 +127,18 @@ final class AgentRiskTools
                 'description' => 'Record an update on the granted item using its current revision. The native action preserves prior history and recalculates the current score.',
                 'fields' => self::ITEM + $revision + ['note' => 'note', 'status' => 'risk_item_status', 'likelihood' => 'risk_nullable_score?',
                     'impact' => 'risk_nullable_score?', 'next_review_at' => 'nullable_date?'],
+            ],
+            'nexum.risk.delete_assessment' => $delete + [
+                'description' => 'Confirm deletion of a granted assessment with its current revision. Nexum requires the Superuser role and preserves the deleted record and its history.',
+                'fields' => self::ASSESSMENT + $confirmation,
+            ],
+            'nexum.risk.delete_item' => $delete + [
+                'description' => 'Confirm deletion of a granted risk item with its current revision. Nexum requires the Superuser role and reopens the parent assessment when applicable.',
+                'fields' => self::ITEM + $confirmation,
+            ],
+            'nexum.risk.delete_item_update' => $delete + [
+                'description' => 'Confirm removal of one granted history update using its revision. Nexum checks the original update creator or Superuser and recalculates the item from remaining history.',
+                'fields' => self::UPDATE + $confirmation,
             ],
         ];
     }
@@ -135,6 +167,10 @@ final class AgentRiskTools
             'nexum.risk.create_item' => ['POST', $assessment.'/items', 'Native item and history creation under a granted assessment, with immediate readback.'],
             'nexum.risk.update_item' => ['PATCH', $item, 'Native creator and historical-scoring checks with immediate readback.'],
             'nexum.risk.add_item_update' => ['POST', $item.'/updates', 'Native actor-attributed history and revised item state with immediate readback.'],
+            'nexum.risk.delete_assessment' => ['DELETE', $assessment, 'Confirmed native assessment deletion with active employee, Superuser, revision, customer and idempotency checks.'],
+            'nexum.risk.delete_item' => ['DELETE', $item, 'Confirmed native item deletion with Superuser and current record scope, preserving history and parent reopen behavior.'],
+            'nexum.risk.delete_item_update' => ['DELETE', $base.'/updates/{update}', 'Confirmed native history deletion with original-creator or Superuser gate, parent-bound replay and score recalculation.'],
+            'nexum.risk.operation' => ['GET', $base.'/operations/{command}', 'The operation summary is limited to the same direct MCP principal and live original action grant. Native API token receipts use their separate identity.'],
         ];
 
         $operations = array_map(static fn (array $route): array => ['method' => $route[0], 'path' => $route[1],
@@ -147,7 +183,7 @@ final class AgentRiskTools
         return $operations;
     }
 
-    public static function read(string $tool, array $args, Request $request): array
+    public static function read(string $tool, array $args, Request $request, ?stdClass $principal = null): array
     {
         self::actor($request, 'risk.view');
         $client = (int) $args['client_id'];
@@ -173,6 +209,7 @@ final class AgentRiskTools
             'nexum.risk.item_updates' => AgentRecordPage::read($item->updates()->getQuery()->reorder(), [], $args,
                 static fn (RiskItemUpdate $update): array => (new RiskItemUpdateResource($update))->resolve($request)),
             'nexum.risk.item_update' => ['data' => self::readback(self::scope('risk_update_id', $client, (int) $args['risk_update_id']), $request)],
+            'nexum.risk.operation' => self::operation($principal, $client, $args['receipt_id'], $request),
         };
     }
 
@@ -182,7 +219,7 @@ final class AgentRiskTools
 
         return app(RiskMutex::class)->run(function () use ($tool, $args, $request): Model {
             $client = (int) $args['client_id'];
-            $payload = Arr::except($args, ['client_id', 'expected_revision', 'risk_assessment_id', 'risk_item_id']);
+            $payload = Arr::except($args, ['client_id', 'expected_revision', 'risk_assessment_id', 'risk_item_id', 'risk_update_id']);
             $sub = clone $request;
             $sub->query = new InputBag();
             $sub->setJson(new InputBag($payload));
@@ -191,10 +228,20 @@ final class AgentRiskTools
 
                 return app(StoreRiskAssessment::class)->handle(RiskPayload::assessment($sub, true));
             }
-            $field = isset($args['risk_assessment_id']) ? 'risk_assessment_id' : 'risk_item_id';
+            $field = self::DELETIONS[$tool] ?? (isset($args['risk_assessment_id']) ? 'risk_assessment_id' : 'risk_item_id');
             $target = self::scope($field, $client, (int) $args[$field]);
             $sub->headers->set('If-Match', $args['expected_revision']);
             RiskRevision::check($sub, $target, true);
+            if (isset(self::DELETIONS[$tool])) {
+                abort_unless($args['confirm_delete'] === true, 422, 'Explicit delete confirmation is required.');
+                if ($target instanceof RiskItemUpdate) {
+                    app(DeleteRiskItemUpdate::class)->handle($target);
+                } else {
+                    app(DeleteRiskRecord::class)->handle($target);
+                }
+
+                return $target;
+            }
             if ($tool === 'nexum.risk.approve_assessment') {
                 abort_unless(app(ApproveRiskAssessment::class)->handle($target), 409, 'Every item must be mitigated or accepted, and at least one item is required.');
 
@@ -222,10 +269,75 @@ final class AgentRiskTools
     public static function authorizeReplay(string $tool, int $client, array $result, Request $request): void
     {
         self::actor($request, self::commands()[$tool]['permission']);
+        if (isset(self::DELETIONS[$tool])) {
+            self::authorizeDeletionReplay($tool, $client, $result);
+
+            return;
+        }
         $record = self::scope(self::RESULT_TARGETS[$tool], $client, (int) $result['object_id']);
         if ($tool === 'nexum.risk.update_item') {
             RiskPolicy::editItem($record);
         }
+    }
+
+    public static function storedResult(string $tool, Model $record, Request $request): array
+    {
+        $field = self::DELETIONS[$tool] ?? null;
+        if (! $field) {
+            return ['data' => self::readback($record, $request)];
+        }
+        $result = ['data' => ['id' => $record->id, 'resource_type' => self::RESOURCE_TYPES[$field], 'deleted' => true]];
+        if ($record instanceof RiskItemUpdate) {
+            $result[self::DELETED_UPDATE_SCOPE] = ['item' => $record->risk_item_id, 'creator' => $record->created_by];
+        }
+
+        return $result;
+    }
+
+    public static function publicResult(array $result): array
+    {
+        return Arr::except($result, [self::DELETED_UPDATE_SCOPE]);
+    }
+
+    public static function authorizeReceipt(stdClass $principal, stdClass $receipt, array $result, Request $request): void
+    {
+        $client = (int) $receipt->client_id;
+        $scope = $receipt->scope_object_id === null ? null : (int) $receipt->scope_object_id;
+        abort_unless($principal->id === $receipt->principal_id && AgentAccessIdentity::allows($principal, $receipt->tool, $client, $scope), 403);
+        self::authorizeReplay($receipt->tool, $client, $result, $request);
+    }
+
+    private static function operation(?stdClass $principal, int $client, string $id, Request $request): array
+    {
+        abort_unless($principal !== null, 403);
+        $receipt = DB::table('mcp_operation_receipts')->where('id', strtolower($id))->where('client_id', $client)
+            ->where('principal_id', $principal->id)->whereIn('tool', array_keys(self::RESULT_TARGETS))->first();
+        abort_unless($receipt !== null, 404);
+        $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+        self::authorizeReceipt($principal, $receipt, $result, $request);
+
+        return ['data' => ['id' => $receipt->id, 'state' => 'completed',
+            'resource_type' => self::RESOURCE_TYPES[self::RESULT_TARGETS[$receipt->tool]], 'resource_id' => $result['object_id']]];
+    }
+
+    private static function authorizeDeletionReplay(string $tool, int $client, array $result): void
+    {
+        $field = self::DELETIONS[$tool];
+        if ($field === 'risk_update_id') {
+            $scope = $result[self::DELETED_UPDATE_SCOPE] ?? null;
+            abort_unless(is_array($scope) && isset($scope['item']) && array_key_exists('creator', $scope), 404);
+            RiskPolicy::deleteUpdate($scope['creator']);
+            RiskItem::withTrashed()->whereHas('assessment', fn (Builder $query) => $query->withTrashed()->forCustomer($client))->findOrFail($scope['item']);
+
+            return;
+        }
+        RiskPolicy::superuser();
+        if ($field === 'risk_assessment_id') {
+            RiskAssessment::onlyTrashed()->forCustomer($client)->findOrFail($result['object_id']);
+
+            return;
+        }
+        RiskItem::onlyTrashed()->whereHas('assessment', fn (Builder $query) => $query->withTrashed()->forCustomer($client))->findOrFail($result['object_id']);
     }
 
     public static function scope(string $field, int $client, int $id): Model

@@ -8,6 +8,7 @@ use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
+use App\Modules\Integration\Support\AgentPublicDiscovery;
 use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use Illuminate\Http\JsonResponse;
@@ -70,9 +71,10 @@ final class AgentAccessRequestController extends Controller
             'client_id' => ['required', 'integer', 'min:1'], 'operation' => ['required', 'in:grant,revoke'],
             'tool_name' => ['required_with:object_id', 'string', 'max:120'], 'object_id' => ['sometimes', 'integer', 'min:1']]));
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
-        abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE], true)
+        abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE, AgentTimebankCommands::REVERSAL_PACKAGE], true)
             && ! isset($input['object_id']), 422);
-        abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE], true) && ! isset($input['tool_name']), 422);
+        abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE, AgentPublicDiscovery::PACKAGE], true)
+            && ! isset($input['tool_name']), 422);
         if ($deactivation) {
             $input += ['package' => 'access', 'operation' => 'deactivate', 'client_id' => null];
         }

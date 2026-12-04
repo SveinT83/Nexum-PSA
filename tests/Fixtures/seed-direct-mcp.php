@@ -27,12 +27,14 @@ $actor = User::factory()->create(['is_system_actor' => true, 'system_actor_key' 
 $actor->givePermissionTo(Permission::findOrCreate('task.create', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('task.view', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('client.view', 'web'));
+$actor->givePermissionTo(Permission::findOrCreate('booking.view', 'web'));
+$actor->givePermissionTo(Permission::findOrCreate('asset.create', 'web'));
 $token = $actor->createToken('disposable-e2e', ['nexum.mcp.use'], now()->addMinutes(10));
 $customer = Client::factory()->create();
 $other = Client::factory()->create();
 DB::table('mcp_principals')->insert(['id' => $id, 'user_id' => $actor->id, 'kind' => 'agent', 'personal_access_token_id' => $token->accessToken->id,
     'organization_id' => config('agent-access.organization_id'), 'environment' => 'test', 'expires_at' => now()->addMinutes(10)]);
-foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.context', 'nexum.licenses.context'] as $name) {
+foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.context', 'nexum.licenses.context', 'nexum.booking.public_services', 'nexum.assets.create'] as $name) {
     DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id, 'tool' => $name]);
 }
 file_put_contents($dir.'/native-bearer', $token->plainTextToken);

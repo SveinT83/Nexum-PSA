@@ -26,12 +26,14 @@ final class AgentToolCatalogue
             'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed a note under this key. With an object-specific grant include the ticket ID in scope_id.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid', 'scope_id' => 'id?']],
             'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
-        ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
-            + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions()
+        ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentManualAssets::reads() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
+            + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions() + AgentEconomyOrders::reads()
+            + AgentCalendarTools::reads() + AgentStoragePurchases::definitions()
             + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
-            + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions()
+            + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads()
             + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentLicenceRecords::definitions()
-            + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions() + AgentBusinessCommands::definitions();
+            + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions()
+            + AgentPublicDiscovery::definitions() + AgentBusinessCommands::definitions();
     }
 
     /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
@@ -48,6 +50,7 @@ final class AgentToolCatalogue
                 'nullable_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
                 'nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 10000],
                 'quote_text' => ['type' => ['string', 'null'], 'maxLength' => 20000],
+                'markdown' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 20000],
                 'quote_line_slot' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
                 'quote_quantity' => ['type' => 'number', 'minimum' => 0.01, 'maximum' => 100000],
                 'quote_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999],
@@ -60,12 +63,20 @@ final class AgentToolCatalogue
                 'lead_estimate' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 1000000],
                 'nullable_website' => ['type' => ['string', 'null'], 'format' => 'uri', 'pattern' => '^https?://', 'maxLength' => 255],
                 'nullable_billing_email' => ['type' => ['string', 'null'], 'format' => 'email', 'maxLength' => 255],
+                'public_form_slug' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{1,120}$'],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],
                 'risk_initial_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS)],
                 'risk_assessment_filter' => ['type' => 'string', 'enum' => [...array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS), 'approved']],
                 'risk_item_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Risk\Support\RiskSettings::ITEM_STATUS_OPTIONS)],
                 'risk_score' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
                 'risk_nullable_score' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 5],
+                'nullable_location' => ['type' => ['string', 'null'], 'maxLength' => 255],
+                'calendar_instant' => ['type' => 'string', 'format' => 'date-time'],
+                'calendar_timezone' => ['type' => 'string', 'maxLength' => 64],
+                'calendar_status' => ['type' => 'string', 'enum' => AgentCalendarTools::STATUSES],
+                'calendar_transparency' => ['type' => 'string', 'enum' => AgentCalendarTools::TRANSPARENCIES],
+                'calendar_visibility' => ['type' => 'string', 'enum' => AgentCalendarTools::VISIBILITIES],
+                'storage_purchase_status' => ['type' => 'string', 'enum' => \App\Modules\Storage\Models\PurchaseOrder::statuses()],
                 'nullable_quote_title' => ['type' => ['string', 'null'], 'maxLength' => 255],
                 'nullable_boolean' => ['type' => ['boolean', 'null']],
                 'nullable_date' => ['type' => ['string', 'null'], 'format' => 'date'],
