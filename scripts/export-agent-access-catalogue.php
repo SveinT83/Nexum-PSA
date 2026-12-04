@@ -5,17 +5,28 @@ declare(strict_types=1);
 use App\Modules\Integration\Support\AgentManagementTools;
 use App\Modules\Integration\Support\AgentCalendarTools;
 use App\Modules\Integration\Support\AgentPublicDiscovery;
+use App\Modules\Integration\Support\AgentIntakeRecords;
+use App\Modules\Integration\Support\AgentTicketCatalog;
+use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentEconomyOrders;
+use App\Modules\Integration\Support\AgentDocumentationRecords;
 use App\Modules\Integration\Support\AgentKnowledgeArticles;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeReports;
+use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentManualAssets;
 use App\Modules\Integration\Support\AgentContractDrafts;
+use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentRiskTools;
+use App\Modules\Integration\Support\AgentSignalRecords;
 use App\Modules\Integration\Support\AgentStoragePurchases;
+use App\Modules\Integration\Support\AgentTaskTemplates;
+use App\Modules\Integration\Support\AgentTaskScheduleCommands;
+use App\Modules\Integration\Support\AgentMarketingRecords;
 use App\Modules\Integration\Support\AgentSalesLeadTools;
 use App\Modules\Integration\Support\AgentSalesOpportunityTools;
+use App\Modules\Integration\Support\AgentSalesQuotePdf;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use App\Modules\Integration\Support\AgentTicketDocumentation;
 use App\Modules\Integration\Support\AgentTicketLinkedRecords;
@@ -30,10 +41,13 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $tools = [];
 $routes = [];
 foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, AgentCommercialRecords::class,
-    AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
+    AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentSalesQuotePdf::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
     AgentExternalTicketCommands::class, AgentTimebankCommands::class, AgentRiskTools::class, AgentContractDrafts::class,
     AgentTicketDocumentation::class, AgentTicketLinkedRecords::class, AgentClientProfileTools::class, AgentEconomyOrders::class,
-    AgentPublicDiscovery::class, AgentCalendarTools::class, AgentKnowledgeArticles::class, AgentStoragePurchases::class] as $group) {
+    AgentIntakeRecords::class, AgentTicketCatalog::class, AgentPublicDiscovery::class, AgentCalendarTools::class, AgentKnowledgeArticles::class, AgentStoragePurchases::class,
+    AgentDocumentationRecords::class, AgentTaskTemplates::class, AgentTaskScheduleCommands::class, AgentSignalRecords::class, AgentClientTimeUsage::class,
+    AgentMarketingRecords::class,
+    AgentQuickTimebankTools::class, AgentContacts::class] as $group) {
     $declarations = $group::nativeOperations();
     if (array_intersect_key($routes, $declarations)) {
         throw new LogicException('Duplicate tool mapping in '.$group);

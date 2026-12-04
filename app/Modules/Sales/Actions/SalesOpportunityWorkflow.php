@@ -5,8 +5,10 @@ namespace App\Modules\Sales\Actions;
 use App\Models\Clients\ClientUser;
 use App\Models\Core\User;
 use App\Modules\Sales\Models\SalesOpportunity;
+use App\Modules\Sales\Support\TicketQuotePdfEvidence;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,9 +23,9 @@ class SalesOpportunityWorkflow
         return app(StoreSalesOpportunity::class)->handle($data, $request->user());
     }
 
-    public function update(Request $request, SalesOpportunity $opportunity): SalesOpportunity
+    public function update(Request $request, SalesOpportunity $opportunity, bool $syncFollowUp = true): SalesOpportunity
     {
-        return DB::transaction(function () use ($request, $opportunity) {
+        return DB::transaction(function () use ($request, $opportunity, $syncFollowUp) {
             SalesOpportunity::query()->whereKey($opportunity->id)->lockForUpdate()->firstOrFail();
             $opportunity->refresh();
 
@@ -32,9 +34,16 @@ class SalesOpportunityWorkflow
             $data = array_merge($this->payloadFromOpportunity($opportunity), $validated);
             $this->assertPrimaryContactBelongsToClient($data['primary_contact_id'] ?? null, (int) $data['client_id']);
             $probability = $data['probability_percent'] ?? (EnsureSalesDefaults::STATUSES[$data['status']]['probability'] ?? $opportunity->probability_percent);
-            $estimated = (float) ($data['estimated_value_ex_vat'] ?? 0);
-            $opportunity->fill(array_merge($data, ['probability_percent' => $probability, 'weighted_value_ex_vat' => round($estimated * ($probability / 100), 2), 'updated_by' => $request->user()->id]))->save();
-            app(SyncOpportunityFollowUpCalendar::class)->handle($opportunity, $request->user());
+            $data['estimated_value_ex_vat'] ??= 0;
+            $estimated = (float) $data['estimated_value_ex_vat'];
+            $opportunity->fill(array_merge($data, ['probability_percent' => $probability, 'weighted_value_ex_vat' => round($estimated * ($probability / 100), 2), 'updated_by' => $request->user()->id]));
+            if ($opportunity->isDirty('client_id')) {
+                $opportunity->metadata = array_merge($opportunity->metadata ?? [], [TicketQuotePdfEvidence::CUSTOMER_REVISION => (string) Str::uuid()]);
+            }
+            $opportunity->save();
+            if ($syncFollowUp) {
+                app(SyncOpportunityFollowUpCalendar::class)->handle($opportunity, $request->user());
+            }
 
             return $opportunity->refresh();
 

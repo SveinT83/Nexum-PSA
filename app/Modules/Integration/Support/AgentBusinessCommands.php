@@ -53,7 +53,8 @@ final class AgentBusinessCommands
             'nexum.tasks.register_time' => ['permission' => 'task.update', 'pack' => 'finance', 'description' => 'Record the executing identity’s own work on one visible customer task with the native time-entry validations and billing rules.', 'fields' => ['task_id' => 'id', 'work_date' => 'date', 'minutes' => 'minutes', 'note' => 'note?']],
         ] + AgentTicketCommands::definitions() + AgentWorkflowCommands::definitions() + AgentTicketDocumentation::commands() + AgentTicketMailbox::commands() + AgentSalesQuotes::commands()
             + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands() + AgentRiskTools::commands() + AgentEconomyOrders::commands() + AgentManualAssets::commands()
-            + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands();
+            + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands() + AgentDocumentationRecords::commands()
+            + AgentTaskScheduleCommands::definitions() + AgentContacts::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -77,11 +78,15 @@ final class AgentBusinessCommands
         $operation = $reading ? substr($name, 0, -8) : $name;
         $risk = isset(AgentRiskTools::commands()[$operation]);
         $calendar = isset(AgentCalendarTools::commands()[$operation]);
+        $scheduleConfig = isset(AgentTaskScheduleCommands::definitions()[$operation]);
         $documentation = $operation === AgentTicketDocumentation::REQUEST;
         $mail = isset(AgentTicketMailbox::commands()[$operation]);
         $asset = isset(AgentManualAssets::commands()[$operation]);
         $economy = isset(AgentEconomyOrders::commands()[$operation]);
         $knowledge = isset(AgentKnowledgeArticles::commands()[$operation]);
+        $document = isset(AgentDocumentationRecords::commands()[$operation]);
+        $contact = isset(AgentContacts::commands()[$operation]);
+        $commercialUpdate = $operation === AgentSalesOpportunityTools::UPDATE_COMMERCIAL;
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
         if ($reading) {
@@ -103,6 +108,9 @@ final class AgentBusinessCommands
             if ($calendar) {
                 AgentCalendarTools::authorizeReceipt($principal, $receipt, $result, $request);
             }
+            if ($scheduleConfig) {
+                AgentTaskScheduleCommands::authorizeReceipt($principal, $receipt, $result, $request);
+            }
             if ($documentation) {
                 AgentTicketDocumentation::currentTicket($client, (int) $receipt->scope_object_id);
             }
@@ -112,6 +120,15 @@ final class AgentBusinessCommands
             if ($knowledge) {
                 AgentKnowledgeArticles::receiptScope($operation, $client, (int) $result['object_id'], $request, $principal);
             }
+            if ($document) {
+                AgentDocumentationRecords::receiptScope($operation, $client, (int) $result['object_id'], $request, $principal);
+            }
+            if ($contact) {
+                AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
+            }
+            if ($commercialUpdate) {
+                AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
+            }
 
             return $result;
         }
@@ -119,7 +136,7 @@ final class AgentBusinessCommands
         ksort($args);
         $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
         if ($receipt) {
-            abort_if(($risk || $calendar) && (int) $receipt->client_id !== $client, 404);
+            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact) && (int) $receipt->client_id !== $client, 404);
             abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
 
             $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
@@ -137,6 +154,9 @@ final class AgentBusinessCommands
             if ($calendar) {
                 AgentCalendarTools::authorizeReceipt($principal, $receipt, $result, $request);
             }
+            if ($scheduleConfig) {
+                AgentTaskScheduleCommands::authorizeReceipt($principal, $receipt, $result, $request);
+            }
             if ($documentation) {
                 AgentTicketDocumentation::currentTicket($client, (int) $receipt->scope_object_id);
             }
@@ -145,6 +165,15 @@ final class AgentBusinessCommands
             }
             if ($knowledge) {
                 AgentKnowledgeArticles::receiptScope($operation, $client, (int) $result['object_id'], $request, $principal);
+            }
+            if ($document) {
+                AgentDocumentationRecords::receiptScope($operation, $client, (int) $result['object_id'], $request, $principal);
+            }
+            if ($contact) {
+                AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
+            }
+            if ($commercialUpdate) {
+                AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
             }
 
             return $result;
@@ -155,6 +184,8 @@ final class AgentBusinessCommands
             $object = AgentRiskTools::execute($name, $args, $request);
         } elseif ($calendar) {
             $object = AgentCalendarTools::execute($name, $args, $request);
+        } elseif ($scheduleConfig) {
+            $object = AgentTaskScheduleCommands::execute($name, $args, $request, $principal);
         } elseif ($mail) {
             [$object, $mailState] = AgentTicketMailbox::execute($name, $args, $request);
         } elseif ($asset) {
@@ -173,6 +204,10 @@ final class AgentBusinessCommands
             $object = AgentEconomyOrders::execute($name, $args, $request);
         } elseif ($knowledge) {
             $object = AgentKnowledgeArticles::execute($name, $args, $request, $principal);
+        } elseif ($document) {
+            $object = AgentDocumentationRecords::execute($name, $args, $request, $principal);
+        } elseif ($contact) {
+            $object = AgentContacts::execute($name, $args, $request, $principal);
         } elseif (isset(AgentTicketCommands::definitions()[$name])) {
             $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
         } elseif ($name === 'nexum.clients.update_notes') {
@@ -257,8 +292,16 @@ final class AgentBusinessCommands
         if ($knowledge) {
             $result['data'] = AgentKnowledgeArticles::result($object);
         }
-        $scope = $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['asset_id']
-            ?? $args['risk_assessment_id'] ?? $args['risk_item_id'] ?? $args['risk_update_id'] ?? $args['order_id'] ?? $args['calendar_event_id'] ?? $args['article_id'] ?? null;
+        if ($document) {
+            $result['data'] = AgentDocumentationRecords::result($object);
+        }
+        if ($scheduleConfig) {
+            $result['data'] = AgentTaskScheduleCommands::result($operation, $object, $request);
+        }
+        $scope = $contact ? ($args['contact_id'] ?? null) : ($args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['asset_id']
+            ?? $args['risk_assessment_id'] ?? $args['risk_item_id'] ?? $args['risk_update_id'] ?? $args['order_id']
+            ?? $args['calendar_event_id'] ?? $args['article_id'] ?? $args['documentation_id']
+            ?? $args['template_schedule_id'] ?? $args['template_id'] ?? null);
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
             'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $scope, 'created_at' => now(), 'updated_at' => now()]);

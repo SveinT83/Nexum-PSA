@@ -14,8 +14,11 @@ use App\Modules\Integration\Support\AgentCalendarTools;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeReports;
+use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
+use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentCustomerRecords;
+use App\Modules\Integration\Support\AgentDocumentationRecords;
 use App\Modules\Integration\Support\AgentEconomyOrders;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
@@ -23,10 +26,18 @@ use App\Modules\Integration\Support\AgentKnowledgeArticles;
 use App\Modules\Integration\Support\AgentLicenceRecords;
 use App\Modules\Integration\Support\AgentManagementTools;
 use App\Modules\Integration\Support\AgentPublicDiscovery;
+use App\Modules\Integration\Support\AgentIntakeRecords;
+use App\Modules\Integration\Support\AgentTicketCatalog;
+use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentRecordPage;
 use App\Modules\Integration\Support\AgentRiskTools;
+use App\Modules\Integration\Support\AgentSignalRecords;
 use App\Modules\Integration\Support\AgentStoragePurchases;
+use App\Modules\Integration\Support\AgentTaskScheduleCommands;
+use App\Modules\Integration\Support\AgentTaskTemplates;
+use App\Modules\Integration\Support\AgentMarketingRecords;
 use App\Modules\Integration\Support\AgentSalesLeadTools;
+use App\Modules\Integration\Support\AgentSalesQuotePdf;
 use App\Modules\Integration\Support\AgentSalesQuotes;
 use App\Modules\Integration\Support\AgentSalesOpportunityTools;
 use App\Modules\Integration\Support\AgentTicketCommands;
@@ -86,6 +97,8 @@ final class AgentAccessController extends Controller
             if (isset($allowed[$name]) && AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permitted($request, $principal, $definition['permission'])
                 && ($definition['pack'] !== AgentContractDrafts::PACKAGE || AgentContractDrafts::visible($principal, $name, $definition))
                 && ($definition['pack'] !== AgentClientProfileTools::PACKAGE || AgentClientProfileTools::visible($principal, $name))
+                && ($definition['pack'] !== AgentTaskScheduleCommands::PACKAGE || AgentTaskScheduleCommands::visible($principal, $name))
+                && ($definition['pack'] !== AgentMarketingRecords::PACKAGE || AgentMarketingRecords::visible($principal, $name))
                 && ($definition['pack'] !== AgentPublicDiscovery::PACKAGE || AgentPublicDiscovery::visible($request, $principal))) {
                 $tools[] = AgentToolCatalogue::contract($name, $definition);
             }
@@ -112,11 +125,15 @@ final class AgentAccessController extends Controller
         $args = $data['arguments'];
         $rules = [];
         foreach ($definition['fields'] as $field => $kind) {
-            $presence = $kind === 'nullable_id' ? 'present' : (str_ends_with($kind, '?') ? 'sometimes' : 'required');
+            $presence = in_array($kind, ['nullable_id', 'client_time_note'], true) ? 'present' : (str_ends_with($kind, '?') ? 'sometimes' : 'required');
             $rules[$field] = [$presence, ...match (rtrim($kind, '?')) {
                 'id' => ['integer', 'min:1'], 'cursor' => ['integer', 'min:0'],
                 'nullable_id' => ['nullable', 'integer', 'min:1'],
                 'nullable_note' => ['nullable', 'string', 'max:10000'],
+                'sales_nullable_note' => ['nullable', 'string', 'max:4000'],
+                'sales_count' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+                'sales_value' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
+                'sales_probability' => ['nullable', 'integer', 'min:0', 'max:100'],
                 'quote_text' => ['nullable', 'string', 'max:20000'],
                 'markdown' => ['string', 'min:1', 'max:20000'],
                 'quote_line_slot' => ['string', 'max:100'],
@@ -141,10 +158,20 @@ final class AgentAccessController extends Controller
                 'calendar_status' => [\Illuminate\Validation\Rule::in(AgentCalendarTools::STATUSES)],
                 'calendar_transparency' => [\Illuminate\Validation\Rule::in(AgentCalendarTools::TRANSPARENCIES)],
                 'calendar_visibility' => [\Illuminate\Validation\Rule::in(AgentCalendarTools::VISIBILITIES)],
+                'task_schedule_interval' => [\Illuminate\Validation\Rule::in(AgentTaskScheduleCommands::INTERVALS)],
+                'task_schedule_offset' => ['nullable', 'integer', 'between:-525600,525600'],
                 'storage_purchase_status' => [\Illuminate\Validation\Rule::in(\App\Modules\Storage\Models\PurchaseOrder::statuses())],
                 'nullable_website' => ['nullable', 'url:http,https', 'regex:/\Ahttps?:\/\//', 'max:255'],
                 'nullable_billing_email' => ['nullable', 'email', 'max:255'],
                 'public_form_slug' => ['string', 'regex:/\A[A-Za-z0-9_-]{1,120}\z/'],
+                'contact_phone' => ['nullable', 'string', 'max:100'],
+                'contact_language' => ['nullable', 'string', 'max:10'],
+                'contact_lookup' => ['in:clients,sites,titles'],
+                'contact_status' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Contact\Support\ContactSettings::STATUS_OPTIONS))],
+                'contact_type' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Contact\Support\ContactSettings::CONTACT_TYPE_OPTIONS))],
+                'contact_relation' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Contact\Support\ContactSettings::RELATION_OPTIONS))],
+                'client_time_note' => ['nullable', 'string', 'max:2000'],
+                'client_time_rate' => ['string', 'max:50', 'regex:/\A(?:(?:contract|global):[1-9][0-9]{0,17}|contract-fallback:[1-9][0-9]{0,17}:[1-9][0-9]{0,17})\z/'],
                 'nullable_quote_title' => ['nullable', 'string', 'max:255'],
                 'nullable_boolean' => ['nullable', 'boolean'],
                 'nullable_date' => ['nullable', 'date_format:Y-m-d'],
@@ -178,12 +205,28 @@ final class AgentAccessController extends Controller
             return response()->json(AgentTimebankCommands::apply($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
                 ->header('Cache-Control', 'no-store');
         }
+        if ($definition['pack'] === AgentClientTimeUsage::PACKAGE && ($definition['write'] ?? false)) {
+            return response()->json(AgentClientTimeUsage::execute($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentQuickTimebankTools::REGISTER) {
+            return response()->json(AgentQuickTimebankTools::execute($request, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
+        if (AgentContacts::handlesWrite($tool)) {
+            return response()->json(AgentContacts::dispatch($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
         if ($definition['pack'] === AgentContractDrafts::PACKAGE && ($definition['write'] ?? false)) {
             return response()->json(AgentContractDrafts::execute($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
                 ->header('Cache-Control', 'no-store');
         }
         if ($definition['pack'] === AgentClientProfileTools::PACKAGE && ($definition['write'] ?? false)) {
             return response()->json(AgentClientProfileTools::execute($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
+        if (in_array($tool, [AgentTaskTemplates::APPLY, AgentTaskTemplates::RUN_SCHEDULE], true)) {
+            return response()->json(AgentTaskTemplates::dispatch($tool, $request, $args, $correlation, $data['task_reference'] ?? null))
                 ->header('Cache-Control', 'no-store');
         }
         $result = DB::transaction(function () use ($request, $tool, $definition, $args, $data, $correlation): array {
@@ -219,15 +262,23 @@ final class AgentAccessController extends Controller
                     $definition['pack'] === AgentContractDrafts::PACKAGE => AgentContractDrafts::read($request, $principal, $tool, $args),
                     $definition['pack'] === AgentClientProfileTools::PACKAGE => AgentClientProfileTools::read($request, $principal, $tool, $args),
                     $definition['pack'] === AgentPublicDiscovery::PACKAGE => AgentPublicDiscovery::read($request, $principal, $tool, $args),
+                    $definition['pack'] === 'intake_records' => AgentIntakeRecords::read($tool, $args, $request),
+                    $definition['pack'] === 'ticket_catalog_reads' => AgentTicketCatalog::read($tool, $args, $request, $principal),
+                    $definition['pack'] === AgentClientTimeUsage::PACKAGE => AgentClientTimeUsage::read($request, $principal, $tool, $args),
+                    $definition['pack'] === AgentQuickTimebankTools::PACKAGE => AgentQuickTimebankTools::read($request, $principal, $tool, $args),
+                    isset(AgentContacts::reads()[$tool]) => AgentContacts::read($request, $principal, $tool, $args),
                     isset(AgentAssetRecords::definitions()[$tool]) => AgentAssetRecords::read($tool, $args, $request->user()),
                     isset(AgentManualAssets::reads()[$tool]) => AgentManualAssets::read($tool, $args, $request),
                     isset(AgentLicenceRecords::definitions()[$tool]) => AgentLicenceRecords::read($tool, $args),
+                    $tool === AgentSalesQuotePdf::TOOL => AgentSalesQuotePdf::read($args, $request, $principal),
                     isset(AgentSalesQuotes::reads()[$tool]) => AgentSalesQuotes::read($tool, $args),
-                    isset(AgentSalesOpportunityTools::reads()[$tool]) => AgentSalesOpportunityTools::read($tool, $args),
+                    isset(AgentSalesOpportunityTools::reads()[$tool]) => AgentSalesOpportunityTools::read($tool, $args, $request),
                     isset(AgentSalesLeadTools::reads()[$tool]) => AgentSalesLeadTools::read($tool, $args),
                     isset(AgentRiskTools::reads()[$tool]) => AgentRiskTools::read($tool, $args, $request, $principal),
                     isset(AgentCalendarTools::reads()[$tool]) => AgentCalendarTools::read($tool, $args, $request),
                     isset(AgentStoragePurchases::definitions()[$tool]) => AgentStoragePurchases::read($tool, $args, $request),
+                    isset(AgentTaskTemplates::definitions()[$tool]) => AgentTaskTemplates::read($tool, $args, $request, $principal),
+                    $definition['pack'] === AgentMarketingRecords::PACKAGE => AgentMarketingRecords::read($tool, $args, $request->user(), $principal),
                     isset(AgentCommercialRecords::definitions()[$tool]) => AgentCommercialRecords::read($tool, $args, $request),
                     $definition['pack'] === AgentClientTimeReports::PACKAGE => AgentClientTimeReports::read($tool, $args, $request),
                     isset(AgentBusinessCommands::definitions()[$tool]) => AgentBusinessCommands::execute($request, $principal, $tool, $args, $correlation, $data['task_reference'] ?? null),
@@ -237,6 +288,8 @@ final class AgentAccessController extends Controller
                     isset(AgentTicketLinkedRecords::definitions()[$tool]) => AgentTicketLinkedRecords::read($tool, $this->ticket($client, $ticketId), $args, $request, $principal),
                     isset(AgentEconomyOrders::reads()[$tool]) => AgentEconomyOrders::read($tool, $args, $request),
                     isset(AgentKnowledgeArticles::reads()[$tool]) => AgentKnowledgeArticles::read($tool, $args, $request, $principal),
+                    isset(AgentDocumentationRecords::reads()[$tool]) => AgentDocumentationRecords::read($tool, $args, $request, $principal),
+                    isset(AgentSignalRecords::definitions()[$tool]) => AgentSignalRecords::read($tool, $args, $request, $principal),
                     isset(AgentTicketMailbox::definitions()[$tool]) => AgentTicketMailbox::read($tool, $this->ticket($client, $ticketId), $args, $request),
                     isset(AgentTicketRelationshipRecords::definitions()[$tool]) => AgentTicketRelationshipRecords::read($tool, $this->ticket($client, $ticketId), $args, $request),
                     default => AgentCustomerRecords::read($tool, $args, $request->user()),
@@ -262,7 +315,7 @@ final class AgentAccessController extends Controller
     private function permitted(Request $request, stdClass $principal, string $permission): bool
     {
         if ($principal->kind === 'agent') {
-            return $request->user()->checkPermissionTo($permission, 'web');
+            return collect(explode('|', $permission))->contains(fn (string $right) => $request->user()->checkPermissionTo($right, 'web'));
         }
 
         return app(DomainApiAuthorization::class)->permits($request, $permission);

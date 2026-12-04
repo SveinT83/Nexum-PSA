@@ -32,7 +32,7 @@ final class AgentSalesQuotes
             $definitions['nexum.quotes.'.$key] = ['permission' => 'sales.view', 'pack' => 'sales', 'fields' => $fields, 'description' => $description];
         }
 
-        return $definitions;
+        return $definitions + [AgentSalesQuotePdf::TOOL => AgentSalesQuotePdf::definition()];
     }
 
     public static function commands(): array

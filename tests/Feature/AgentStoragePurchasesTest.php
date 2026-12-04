@@ -114,6 +114,18 @@ final class AgentStoragePurchasesTest extends TestCase
         $call('line', $detail + ['include_ticket' => true])->assertUnprocessable();
         $call('item', $target + ['item_id' => $item->id])->assertForbidden();
         $employee->givePermissionTo(Permission::findOrCreate('storage.view', 'web'));
+        $guide = fn (array $args) => $this->postJson('/api/v1/agent-access/tools/nexum.storage.guide', ['arguments' => $args], $headers);
+        $guide(['client_id' => $client->id])->assertForbidden();
+        DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $client->id, 'object_id' => 0, 'tool' => 'nexum.storage.guide']);
+        $api = $employee->createToken('native storage guide fixture', ['storage.read'], now()->addHour());
+        foreach (['inventory', 'items', 'suppliers', 'picking', 'purchasing', 'automation'] as $topic) {
+            \Illuminate\Support\Facades\Auth::forgetGuards();
+            $native = $this->get('/api/v1/storage/docs?topic='.$topic, ['Authorization' => 'Bearer '.$api->plainTextToken])->assertOk();
+            \Illuminate\Support\Facades\Auth::forgetGuards();
+            $guide(['client_id' => $client->id, 'topic' => $topic])->assertOk()
+                ->assertJsonPath('markdown', file_get_contents($native->baseResponse->getFile()->getPathname()));
+        }
+        $guide(['client_id' => $client->id, 'topic' => 'unknown'])->assertNotFound();
         $call('item', $target + ['item_id' => $item->id])->assertOk()->assertJsonPath('data.track_batch', true)->assertJsonMissingPath('data.qty_on_hand');
         $call('item', $target + ['item_id' => $outsideItem->id])->assertNotFound();
         $call('edit_context', $target)->assertForbidden();

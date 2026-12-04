@@ -2,6 +2,8 @@
 
 namespace App\Modules\Task\Actions;
 
+use App\Models\Clients\Client;
+use App\Models\Core\User;
 use App\Modules\Task\Models\TaskRecurringTemplate;
 use App\Modules\Task\Models\TaskTemplateRun;
 use Carbon\CarbonImmutable;
@@ -21,6 +23,11 @@ class RunTaskTemplateSchedule
         }
         if (! $schedule->owner || ! $schedule->creator) {
             throw ValidationException::withMessages(['schedule' => 'The schedule owner or creator is no longer available.']);
+        }
+        if (! $schedule->creator->isActive()
+            || ($schedule->owner instanceof User && ! $schedule->owner->isActive())
+            || ($schedule->owner instanceof Client && ! $schedule->owner->active)) {
+            throw ValidationException::withMessages(['schedule' => 'An active configured creator and owner are required.']);
         }
 
         $occurrence = ($scheduledFor ?: now())->copy();

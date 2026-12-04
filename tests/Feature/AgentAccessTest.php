@@ -71,7 +71,7 @@ final class AgentAccessTest extends TestCase
                 $this->travel(61)->seconds();
             }
         };
-        foreach (array_unique(array_column($definitions, 'permission')) as $permission) {
+        foreach (array_unique(explode('|', implode('|', array_column($definitions, 'permission')))) as $permission) {
             $agent->givePermissionTo(Permission::findOrCreate($permission, 'web'));
         }
         foreach ($names as $index => $name) {
@@ -111,7 +111,7 @@ final class AgentAccessTest extends TestCase
                     $property['type'] === 'number' => $property['minimum'] ?? 1,
                     $property['type'] === 'boolean' => false,
                     $property['type'] === ['integer', 'null'] => null,
-                    $field === 'expected_revision' => str_repeat('0', 64),
+                    ($property['pattern'] ?? null) === '^[0-9a-f]{64}$' => str_repeat('0', 64),
                     $field === 'slug' => 'controlled-fixture',
                     default => 'controlled fixture',
                 };

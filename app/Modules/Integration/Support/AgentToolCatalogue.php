@@ -28,12 +28,15 @@ final class AgentToolCatalogue
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
         ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentManualAssets::reads() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
             + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions() + AgentEconomyOrders::reads()
-            + AgentCalendarTools::reads() + AgentStoragePurchases::definitions()
+            + AgentCalendarTools::reads() + AgentStoragePurchases::definitions() + AgentTaskTemplates::definitions() + AgentSignalRecords::definitions()
+            + AgentMarketingRecords::definitions()
             + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
-            + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads()
+            + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions()
+            + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads() + AgentDocumentationRecords::reads()
             + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentLicenceRecords::definitions()
             + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions()
-            + AgentPublicDiscovery::definitions() + AgentBusinessCommands::definitions();
+            + AgentPublicDiscovery::definitions() + AgentClientTimeUsage::definitions() + AgentQuickTimebankTools::definitions()
+            + AgentContacts::reads() + AgentBusinessCommands::definitions();
     }
 
     /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
@@ -49,6 +52,10 @@ final class AgentToolCatalogue
                 'id' => ['type' => 'integer', 'minimum' => 1],
                 'nullable_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
                 'nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 10000],
+                'sales_nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 4000],
+                'sales_count' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => 1000000],
+                'sales_value' => ['type' => ['number', 'null'], 'minimum' => 0, 'maximum' => 999999999],
+                'sales_probability' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => 100],
                 'quote_text' => ['type' => ['string', 'null'], 'maxLength' => 20000],
                 'markdown' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 20000],
                 'quote_line_slot' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
@@ -64,6 +71,15 @@ final class AgentToolCatalogue
                 'nullable_website' => ['type' => ['string', 'null'], 'format' => 'uri', 'pattern' => '^https?://', 'maxLength' => 255],
                 'nullable_billing_email' => ['type' => ['string', 'null'], 'format' => 'email', 'maxLength' => 255],
                 'public_form_slug' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_-]{1,120}$'],
+                'contact_phone' => ['type' => ['string', 'null'], 'maxLength' => 100],
+                'contact_language' => ['type' => ['string', 'null'], 'maxLength' => 10],
+                'contact_lookup' => ['type' => 'string', 'enum' => ['clients', 'sites', 'titles']],
+                'contact_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Contact\Support\ContactSettings::STATUS_OPTIONS)],
+                'contact_type' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Contact\Support\ContactSettings::CONTACT_TYPE_OPTIONS)],
+                'contact_relation' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Contact\Support\ContactSettings::RELATION_OPTIONS)],
+                'client_time_note' => ['type' => ['string', 'null'], 'maxLength' => 2000],
+                'client_time_rate' => ['type' => 'string', 'maxLength' => 50,
+                    'pattern' => '^(?:(?:contract|global):[1-9][0-9]{0,17}|contract-fallback:[1-9][0-9]{0,17}:[1-9][0-9]{0,17})$'],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],
                 'risk_initial_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS)],
                 'risk_assessment_filter' => ['type' => 'string', 'enum' => [...array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS), 'approved']],
@@ -76,6 +92,8 @@ final class AgentToolCatalogue
                 'calendar_status' => ['type' => 'string', 'enum' => AgentCalendarTools::STATUSES],
                 'calendar_transparency' => ['type' => 'string', 'enum' => AgentCalendarTools::TRANSPARENCIES],
                 'calendar_visibility' => ['type' => 'string', 'enum' => AgentCalendarTools::VISIBILITIES],
+                'task_schedule_interval' => ['type' => 'string', 'enum' => AgentTaskScheduleCommands::INTERVALS],
+                'task_schedule_offset' => ['type' => ['integer', 'null'], 'minimum' => -525600, 'maximum' => 525600],
                 'storage_purchase_status' => ['type' => 'string', 'enum' => \App\Modules\Storage\Models\PurchaseOrder::statuses()],
                 'nullable_quote_title' => ['type' => ['string', 'null'], 'maxLength' => 255],
                 'nullable_boolean' => ['type' => ['boolean', 'null']],

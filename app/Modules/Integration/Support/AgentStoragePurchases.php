@@ -5,12 +5,14 @@ namespace App\Modules\Integration\Support;
 use App\Modules\Storage\Models\Item;
 use App\Modules\Storage\Models\PurchaseOrder;
 use App\Modules\Storage\Models\PurchaseOrderLine;
+use App\Modules\Storage\Queries\StorageApiQuery;
 use App\Modules\Storage\Resources\Api\V1\PurchaseOrderLineResource;
 use App\Modules\Storage\Resources\Api\V1\PurchaseOrderResource;
 use App\Modules\Storage\Support\StorageApiAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Route;
 
 final class AgentStoragePurchases
 {
@@ -30,6 +32,9 @@ final class AgentStoragePurchases
         $page = ['after' => 'cursor?', 'limit' => 'limit?'];
 
         return [
+            'nexum.storage.guide' => ['pack' => 'storage_reference', 'principal_kinds' => ['employee'], 'permission' => 'storage.view',
+                'description' => 'Read the Nexum storage guide. Topics are inventory, items, suppliers, picking, purchasing and automation.',
+                'fields' => ['client_id' => 'id', 'topic' => 'query?']],
             'nexum.purchases.list' => $view + [
                 'description' => 'List purchase orders whose lines all belong to the granted customer. Search by purchase order number. Use next_after to continue.',
                 'fields' => ['client_id' => 'id', 'q' => 'query?', 'status' => 'storage_purchase_status?'] + $page,
@@ -76,7 +81,9 @@ final class AgentStoragePurchases
         ];
 
         return array_map(static fn (array $route): array => ['method' => 'GET', 'path' => $route[0],
-            'parity' => ['status' => 'partial', 'evidence' => $route[1]]], $routes);
+            'parity' => ['status' => 'partial', 'evidence' => $route[1]]], $routes)
+            + ['nexum.storage.guide' => ['method' => 'GET', 'path' => '/api/v1/storage/docs',
+                'parity' => ['status' => 'verified', 'evidence' => 'Tests compare the complete Markdown bytes with the native Storage docs response for every supported topic.']]];
     }
 
     public static function read(string $tool, array $args, Request $request): array
@@ -85,6 +92,18 @@ final class AgentStoragePurchases
         abort_unless((int) $actor->id === (int) $request->user()?->id, 403);
         StorageApiAccess::authorize($actor, [self::definitions()[$tool]['permission']]);
         $client = (int) $args['client_id'];
+        if ($tool === 'nexum.storage.guide') {
+            $native = Request::create('/api/v1/storage/docs', 'GET', Arr::only($args, ['topic']));
+            $native->setUserResolver($request->getUserResolver());
+            $route = Route::getRoutes()->getByName('api.v1.storage.docs');
+            abort_unless($route && ($route->defaults['storage_operation'] ?? null) === 'docs', 503);
+            $native->setRouteResolver(static fn () => $route);
+            $document = app(StorageApiQuery::class)->handle($native);
+            $contents = file_get_contents($document->getFile()->getPathname());
+            abort_unless(is_string($contents), 503);
+
+            return ['content_type' => 'text/markdown', 'markdown' => $contents];
+        }
         if ($tool === 'nexum.purchases.list') {
             $query = self::projectableOrders($client)->when(isset($args['status']), fn (Builder $query) => $query->where('status', $args['status']));
 

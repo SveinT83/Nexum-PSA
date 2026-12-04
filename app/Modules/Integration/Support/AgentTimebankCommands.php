@@ -201,7 +201,7 @@ final class AgentTimebankCommands
         self::ticketSource($request, Client::query()->findOrFail($client), $entry);
     }
 
-    private static function ticketSource(Request $request, Client $client, int $id): TicketTimeEntry
+    public static function ticketSource(Request $request, Client $client, int $id): TicketTimeEntry
     {
         $ticket = TicketTimeEntry::query()->whereKey($id)->value('ticket_id');
         Ticket::query()->where('client_id', $client->id)->lockForUpdate()->findOrFail($ticket);
