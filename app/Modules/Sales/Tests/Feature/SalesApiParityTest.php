@@ -311,7 +311,7 @@ class SalesApiParityTest extends TestCase
         $this->assertSame(1, Client::count());
     }
 
-    public function test_local_client_creation_deduplicates_and_does_not_infer_billing_email(): void
+    public function test_local_client_creation_deduplicates_and_uses_the_ordinary_registration_billing_fallback(): void
     {
         config(['tripletex.enabled' => false]);
         $data = ['name' => 'New Sales customer', 'site_name' => 'Office', 'user_name' => 'Buyer', 'user_email' => 'primary@example.test', 'client_number' => '54321'];
@@ -319,7 +319,7 @@ class SalesApiParityTest extends TestCase
         $created = $this->postJson('/api/v1/sales/clients/quick-create', $data, $h)->assertCreated();
         $this->postJson('/api/v1/sales/clients/quick-create', $data, $h)->assertCreated()->assertJsonPath('operation.replayed', true);
         $this->assertSame(1, Client::where('name', 'New Sales customer')->count());
-        $this->assertNull(Client::findOrFail($created->json('data.id'))->billing_email);
+        $this->assertSame($data['user_email'], Client::findOrFail($created->json('data.id'))->billing_email);
         $this->assertNotNull($created->json('data.contacts.0.contact_id'));
     }
 
