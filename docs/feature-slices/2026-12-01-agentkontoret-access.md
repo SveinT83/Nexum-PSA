@@ -1,5 +1,7 @@
 # Agentkontoret direct PSA access
 
+Customer time reports use the native report controller and its five current employee permissions. Each report tool requires a customer grant. The direct history excludes transferred tickets and unverified contract lines. Paged entries, items and summary were compared with the native HTTP responses on populated synthetic records. PDF and Excel exports carry a byte count and digest. Risk assessments, approved contract PDFs, ticket documentation requests and client profile changes have their own named grants, revisions or provenance checks as applicable.
+
 The 4 December review candidate extends the Sales, Ticket, Commercial, Asset and licence workflows through the same authenticated PSA catalogue. Quote reads use the native Sales projection. Draft preparation, edits and line changes retain the opportunity, version, current revision and original-key receipt. The licence tools read locally recorded subscriptions and provider receipts; pending operations retain their reconciliation state.
 
 Mail placement tools require an active employee, ordinary access to the shared mailbox, ticket visibility and a current tool grant. Each source message must belong to the granted ticket even inside a conversation shared across customers. The catalogue and grant provisioning both enforce principal eligibility. The generated MCP parity report records the native method, path and scope for these projections.

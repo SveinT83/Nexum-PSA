@@ -4,6 +4,8 @@ namespace App\Modules\Integration\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Integration\Support\AgentAccessIdentity;
+use App\Modules\Integration\Support\AgentClientProfileTools;
+use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
 use App\Modules\Integration\Support\AgentTimebankCommands;
@@ -70,6 +72,7 @@ final class AgentAccessRequestController extends Controller
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
         abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE], true)
             && ! isset($input['object_id']), 422);
+        abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE], true) && ! isset($input['tool_name']), 422);
         if ($deactivation) {
             $input += ['package' => 'access', 'operation' => 'deactivate', 'client_id' => null];
         }
@@ -82,6 +85,10 @@ final class AgentAccessRequestController extends Controller
                 abort_unless(in_array($name, $tools, true), 422);
                 $definition = AgentToolCatalogue::definitions()[$name];
                 abort_if(isset($input['object_id']) && in_array(AgentGrantObject::field($definition), [null, 'scope_id'], true), 422);
+                abort_if($definition['pack'] === AgentContractDrafts::PACKAGE
+                    && AgentContractDrafts::requiresContract($definition) !== isset($input['object_id']), 422);
+                abort_if($definition['pack'] === AgentClientProfileTools::PACKAGE && AgentClientProfileTools::requiresSiteGrant($name)
+                    && ! isset($input['object_id']), 422);
                 $tools = [$name];
                 $receipt = AgentGrantObject::receipt($name);
                 if (isset(AgentToolCatalogue::definitions()[$receipt])) {

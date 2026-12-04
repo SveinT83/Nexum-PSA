@@ -27,10 +27,11 @@ final class AgentToolCatalogue
             'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
         ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
-            + AgentSalesLeadTools::reads()
+            + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions()
             + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
+            + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions()
             + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentLicenceRecords::definitions()
-            + AgentTimebankCommands::definitions() + AgentBusinessCommands::definitions();
+            + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions() + AgentBusinessCommands::definitions();
     }
 
     /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
@@ -58,10 +59,17 @@ final class AgentToolCatalogue
                 'lead_temperature' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
                 'lead_estimate' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 1000000],
                 'nullable_website' => ['type' => ['string', 'null'], 'format' => 'uri', 'pattern' => '^https?://', 'maxLength' => 255],
+                'nullable_billing_email' => ['type' => ['string', 'null'], 'format' => 'email', 'maxLength' => 255],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],
+                'risk_initial_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS)],
+                'risk_assessment_filter' => ['type' => 'string', 'enum' => [...array_keys(\App\Modules\Risk\Support\RiskSettings::ASSESSMENT_STATUS_OPTIONS), 'approved']],
+                'risk_item_status' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Risk\Support\RiskSettings::ITEM_STATUS_OPTIONS)],
+                'risk_score' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
+                'risk_nullable_score' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 5],
                 'nullable_quote_title' => ['type' => ['string', 'null'], 'maxLength' => 255],
                 'nullable_boolean' => ['type' => ['boolean', 'null']],
                 'nullable_date' => ['type' => ['string', 'null'], 'format' => 'date'],
+                'time_report_format' => ['type' => 'string', 'enum' => ['xlsx', 'pdf']],
                 'timebank_history_source' => ['type' => 'string', 'enum' => ['quick', 'ticket', 'adjustment', 'reversal']],
                 'timebank_adjustment_mode' => ['type' => 'string', 'enum' => ['restore', 'zero', 'custom']],
                 'timebank_minutes' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 52560000],
@@ -83,15 +91,17 @@ final class AgentToolCatalogue
                 'revision' => ['type' => 'string', 'pattern' => '^[0-9a-f]{64}$'],
                 'transition' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
                 'reason' => ['type' => 'string', 'maxLength' => 2000],
+                'short_reason' => ['type' => 'string', 'maxLength' => 1000],
                 'sales_note' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 4000],
                 'reopen_status' => ['type' => 'string', 'enum' => \App\Modules\Sales\Actions\ReopenSalesOpportunity::REOPEN_STATUSES],
                 'outcome' => ['type' => 'string', 'enum' => ['completed', 'customer_declined', 'cancelled', 'no_sale']],
+                default => AgentContractDrafts::argumentSchemas()[rtrim($kind, '?')],
             };
         }
         $write = $name === 'nexum.tickets.add_internal_note' || ($definition['write'] ?? false);
 
         return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
             'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost', 'nexum.quotes.delete_line', 'nexum.leads.classify', AgentTimebankCommands::APPLY], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply', AgentExternalTicketCommands::ESCALATE], true)]];
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => ($definition['destructive'] ?? false) || in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost', 'nexum.quotes.delete_line', 'nexum.leads.classify', AgentTimebankCommands::APPLY], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply', AgentExternalTicketCommands::ESCALATE], true)]];
     }
 }

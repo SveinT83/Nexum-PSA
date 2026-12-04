@@ -51,8 +51,8 @@ final class AgentBusinessCommands
             'nexum.tasks.set_checklist_item' => ['permission' => 'task.update', 'pack' => 'projects', 'description' => 'Set one checklist item checked or unchecked on a visible task. Use the item ID returned by tasks.checklist.', 'fields' => ['task_id' => 'id', 'item_id' => 'id', 'is_checked' => 'boolean']],
             'nexum.opportunities.create' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Create a sales opportunity for the granted customer and record its initial activity.', 'fields' => ['title' => 'title']],
             'nexum.tasks.register_time' => ['permission' => 'task.update', 'pack' => 'finance', 'description' => 'Record the executing identity’s own work on one visible customer task with the native time-entry validations and billing rules.', 'fields' => ['task_id' => 'id', 'work_date' => 'date', 'minutes' => 'minutes', 'note' => 'note?']],
-        ] + AgentTicketCommands::definitions() + AgentWorkflowCommands::definitions() + AgentSalesQuotes::commands()
-            + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands();
+        ] + AgentTicketCommands::definitions() + AgentWorkflowCommands::definitions() + AgentTicketDocumentation::commands() + AgentSalesQuotes::commands()
+            + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands() + AgentRiskTools::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -74,10 +74,23 @@ final class AgentBusinessCommands
         $client = (int) $args['client_id'];
         $reading = str_ends_with($name, '_receipt');
         $operation = $reading ? substr($name, 0, -8) : $name;
+        $risk = isset(AgentRiskTools::commands()[$operation]);
+        $documentation = $operation === AgentTicketDocumentation::REQUEST;
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
         if ($reading) {
-            return $receipt && (int) $receipt->client_id === $client && (! isset($args['scope_id']) || (int) $receipt->scope_object_id === (int) $args['scope_id']) ? json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR) : ['status' => 'not_found'];
+            if (! $receipt || (int) $receipt->client_id !== $client || (isset($args['scope_id']) && (int) $receipt->scope_object_id !== (int) $args['scope_id'])) {
+                return ['status' => 'not_found'];
+            }
+            $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            if ($risk) {
+                AgentRiskTools::authorizeReplay($operation, $client, $result, $request);
+            }
+            if ($documentation) {
+                AgentTicketDocumentation::currentTicket($client, (int) $receipt->scope_object_id);
+            }
+
+            return $result;
         }
         unset($args['idempotency_key']);
         ksort($args);
@@ -85,11 +98,21 @@ final class AgentBusinessCommands
         if ($receipt) {
             abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
 
-            return json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            if ($risk) {
+                AgentRiskTools::authorizeReplay($operation, $client, $result, $request);
+            }
+            if ($documentation) {
+                AgentTicketDocumentation::currentTicket($client, (int) $receipt->scope_object_id);
+            }
+
+            return $result;
         }
         $actor = $request->user();
         $customer = Client::query()->findOrFail($client);
-        if (isset(AgentSalesQuotes::commands()[$name])) {
+        if ($risk) {
+            $object = AgentRiskTools::execute($name, $args, $request);
+        } elseif (isset(AgentSalesQuotes::commands()[$name])) {
             $object = AgentSalesQuotes::execute($name, $args, $request);
         } elseif (isset(AgentSalesOpportunityTools::commands()[$name])) {
             $object = AgentSalesOpportunityTools::execute($name, $args, $request);
@@ -97,6 +120,8 @@ final class AgentBusinessCommands
             $object = AgentSalesLeadTools::execute($name, $args, $request);
         } elseif (isset(AgentWorkflowCommands::definitions()[$name])) {
             $object = AgentWorkflowCommands::execute($name, $args, $request, $principal);
+        } elseif ($documentation) {
+            $object = AgentTicketDocumentation::request($args, $actor);
         } elseif (isset(AgentTicketCommands::definitions()[$name])) {
             $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
         } elseif ($name === 'nexum.clients.update_notes') {
@@ -169,9 +194,13 @@ final class AgentBusinessCommands
         }
         $result = ['status' => 'committed', 'receipt_id' => (string) Str::uuid(), 'client_id' => $client, 'object_id' => isset($object) ? (int) $object->getKey() : (int) $id,
             'tool' => $operation, 'correlation_id' => $correlation];
+        if ($risk) {
+            $result['data'] = AgentRiskTools::readback($object, $request);
+        }
+        $scope = $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['risk_assessment_id'] ?? $args['risk_item_id'] ?? null;
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
-            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? null, 'created_at' => now(), 'updated_at' => now()]);
+            'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $scope, 'created_at' => now(), 'updated_at' => now()]);
 
         return $result;
     }

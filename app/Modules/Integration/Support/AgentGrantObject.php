@@ -12,7 +12,8 @@ final class AgentGrantObject
 {
     public static function field(array $definition): ?string
     {
-        foreach (['ticket_id', 'task_id', 'opportunity_id', 'site_id', 'contract_id', 'consumption_id', 'correction_id', 'relationship_id', 'record_id', 'scope_id'] as $field) {
+        foreach (['ticket_id', 'task_id', 'opportunity_id', 'site_id', 'contract_id', 'consumption_id', 'correction_id', 'relationship_id', 'record_id',
+            'risk_assessment_id', 'risk_item_id', 'risk_update_id', 'scope_id'] as $field) {
             if (isset($definition['fields'][$field])) {
                 return $field;
             }
@@ -36,6 +37,7 @@ final class AgentGrantObject
             'consumption_id' => AgentCommercialRecords::consumptionScope($client, $id),
             'correction_id' => AgentCommercialRecords::correctionScope($client, $id),
             'relationship_id' => AgentExternalTicketCommands::destination($client, $id),
+            'risk_assessment_id', 'risk_item_id', 'risk_update_id' => AgentRiskTools::scope(self::field($definition), $client, $id),
             default => abort(422),
         };
     }

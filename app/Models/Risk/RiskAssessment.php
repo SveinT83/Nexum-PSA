@@ -5,6 +5,7 @@ namespace App\Models\Risk;
 use App\Models\Clients\Client;
 use App\Models\Core\User;
 use App\Modules\WorkContext\Models\WorkContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,14 @@ class RiskAssessment extends Model
     protected $casts = [
         'approved_at' => 'datetime',
     ];
+
+    public function scopeForCustomer(Builder $query, int $client): Builder
+    {
+        return $query->where('client_id', $client)->where(function (Builder $scope) use ($client): void {
+            $scope->whereNull('work_context_id')->orWhereHas('workContext',
+                static fn (Builder $context) => $context->clientContext()->where('client_id', $client));
+        });
+    }
 
     /**
      * Get the total risk score for the assessment.
