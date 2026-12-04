@@ -12,7 +12,7 @@ final class AgentGrantObject
 {
     public static function field(array $definition): ?string
     {
-        foreach (['ticket_id', 'task_id', 'opportunity_id', 'site_id', 'record_id', 'scope_id'] as $field) {
+        foreach (['ticket_id', 'task_id', 'opportunity_id', 'site_id', 'contract_id', 'consumption_id', 'correction_id', 'relationship_id', 'record_id', 'scope_id'] as $field) {
             if (isset($definition['fields'][$field])) {
                 return $field;
             }
@@ -27,9 +27,15 @@ final class AgentGrantObject
         match (self::field($definition)) {
             'ticket_id' => app(TicketMutationScopeGuard::class)->assert(Ticket::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id)),
             'task_id' => app(TaskApiScope::class)->assert(Task::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id), $target),
-            'record_id' => AgentCustomerRecords::read($tool, ['client_id' => $client, 'record_id' => $id], $target),
+            'record_id' => isset(AgentAssetRecords::definitions()[$tool])
+                ? AgentAssetRecords::asset($client, $id)
+                : AgentCustomerRecords::read($tool, ['client_id' => $client, 'record_id' => $id], $target),
             'opportunity_id' => \App\Modules\Sales\Models\SalesOpportunity::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id),
             'site_id' => \App\Models\Clients\ClientSite::query()->where('client_id', $client)->lockForUpdate()->findOrFail($id),
+            'contract_id' => AgentCommercialRecords::contract($client, $id),
+            'consumption_id' => AgentCommercialRecords::consumptionScope($client, $id),
+            'correction_id' => AgentCommercialRecords::correctionScope($client, $id),
+            'relationship_id' => AgentExternalTicketCommands::destination($client, $id),
             default => abort(422),
         };
     }

@@ -4,7 +4,9 @@ namespace App\Modules\Integration\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Integration\Support\AgentAccessIdentity;
+use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
+use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,7 +23,8 @@ final class AgentAccessRequestController extends Controller
         $this->identities->require($request, management: true);
         $packages = [];
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
-            $packages[$definition['pack']][] = ['name' => $name, 'permission' => $definition['permission']];
+            $packages[$definition['pack']][] = ['name' => $name, 'permission' => $definition['permission'],
+                'principal_kinds' => $definition['principal_kinds'] ?? ['employee', 'agent']];
         }
 
         return response()->json(['packages' => $packages])->header('Cache-Control', 'no-store');
@@ -65,6 +68,8 @@ final class AgentAccessRequestController extends Controller
             'client_id' => ['required', 'integer', 'min:1'], 'operation' => ['required', 'in:grant,revoke'],
             'tool_name' => ['required_with:object_id', 'string', 'max:120'], 'object_id' => ['sometimes', 'integer', 'min:1']]));
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
+        abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE], true)
+            && ! isset($input['object_id']), 422);
         if ($deactivation) {
             $input += ['package' => 'access', 'operation' => 'deactivate', 'client_id' => null];
         }
@@ -99,6 +104,11 @@ final class AgentAccessRequestController extends Controller
                 return $existing;
             }
             abort_unless($target->disabled_at === null && now()->lt($target->expires_at), 404);
+            if ($input['operation'] === 'grant') {
+                $definitions = AgentToolCatalogue::definitions();
+                $tools = array_values(array_filter($tools, fn ($name) => AgentToolCatalogue::eligible($definitions[$name], $target->kind)));
+                abort_unless($tools && (! isset($input['tool_name']) || in_array($input['tool_name'], $tools, true)), 422);
+            }
             abort_unless($deactivation || DB::table('clients')->where('id', $input['client_id'])->exists(), 422);
             DB::table('mcp_access_requests')->insert($values + ['id' => $input['request_id'], 'tools' => json_encode($tools, JSON_THROW_ON_ERROR),
                 'status' => 'requested', 'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now()]);
@@ -149,8 +159,12 @@ final class AgentAccessRequestController extends Controller
                 if ($row->target_tool && $row->object_id > 0 && $row->operation === 'grant') {
                     AgentGrantObject::validate($row->target_tool, (int) $row->client_id, (int) $row->object_id, \App\Models\Core\User::query()->findOrFail($target->user_id));
                 }
+                $definitions = AgentToolCatalogue::definitions();
                 foreach ($snapshot as $tool) {
-                    abort_unless((AgentToolCatalogue::definitions()[$tool]['pack'] ?? null) === $row->package, 409);
+                    abort_unless(($definitions[$tool]['pack'] ?? null) === $row->package, 409);
+                    if ($row->operation === 'grant') {
+                        abort_unless(AgentToolCatalogue::eligible($definitions[$tool], $target->kind), 409);
+                    }
                     $where = ['principal_id' => $target->id, 'client_id' => $row->client_id, 'tool' => $tool, 'object_id' => $row->object_id];
                     if ($row->operation === 'grant') {
                         DB::table('mcp_tool_grants')->updateOrInsert($where, ['department' => $target->department]);

@@ -7,13 +7,24 @@ use App\Models\Clients\Client;
 use App\Models\Core\User;
 use App\Modules\Email\Services\MailboxAccess;
 use App\Modules\Integration\Support\AgentAccessIdentity;
+use App\Modules\Integration\Support\AgentAssetRecords;
 use App\Modules\Integration\Support\AgentBusinessCommands;
+use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentCustomerRecords;
+use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
+use App\Modules\Integration\Support\AgentLicenceRecords;
 use App\Modules\Integration\Support\AgentManagementTools;
 use App\Modules\Integration\Support\AgentRecordPage;
+use App\Modules\Integration\Support\AgentSalesLeadTools;
+use App\Modules\Integration\Support\AgentSalesQuotes;
+use App\Modules\Integration\Support\AgentSalesOpportunityTools;
 use App\Modules\Integration\Support\AgentTicketCommands;
+use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Integration\Support\AgentTicketRecords;
+use App\Modules\Integration\Support\AgentTicketRelationshipRecords;
+use App\Modules\Integration\Support\AgentTicketWorkflowRecords;
+use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use App\Modules\Integration\Support\DomainApiAuthorization;
 use App\Modules\Ticket\Actions\StoreIdempotentTicketInternalNote;
@@ -51,10 +62,13 @@ final class AgentAccessController extends Controller
     public function catalogue(Request $request): JsonResponse
     {
         $principal = app(AgentAccessIdentity::class)->require($request, management: true);
-        $allowed = AgentAccessIdentity::grants($principal)->distinct()->pluck('tool');
+        $allowed = array_fill_keys(AgentAccessIdentity::grants($principal)->distinct()->pluck('tool')->all(), true);
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
-            if (in_array($principal->kind, ['employee', 'agent'], true) && $allowed->containsStrict($name) && $this->permitted($request, $principal, $definition['permission'])) {
+            if ($definition['pack'] === AgentExternalTicketCommands::PACKAGE && ! AgentExternalTicketCommands::visible($request, $principal, $name)) {
+                continue;
+            }
+            if (isset($allowed[$name]) && AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permitted($request, $principal, $definition['permission'])) {
                 $tools[] = AgentToolCatalogue::contract($name, $definition);
             }
         }
@@ -69,16 +83,44 @@ final class AgentAccessController extends Controller
         }
         $definition = AgentToolCatalogue::definitions()[$tool] ?? null;
         $caller = app(AgentAccessIdentity::class)->require($request);
-        abort_unless($definition && $this->permitted($request, $caller, $definition['permission'])
+        abort_unless($definition && AgentToolCatalogue::eligible($definition, $caller->kind) && $this->permitted($request, $caller, $definition['permission'])
             && AgentAccessIdentity::grants($caller)->where('tool', $tool)->exists(), 403);
+        if ($definition['pack'] === AgentExternalTicketCommands::PACKAGE) {
+            abort_unless(AgentExternalTicketCommands::visible($request, $caller, $tool), 403);
+        }
         $data = $request->validate(['arguments' => ['present', 'array:'.implode(',', array_keys($definition['fields']))],
             'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
         abort_if(array_diff(array_keys($request->all()), ['arguments', 'task_reference']), 422);
         $args = $data['arguments'];
         $rules = [];
         foreach ($definition['fields'] as $field => $kind) {
-            $rules[$field] = [str_ends_with($kind, '?') ? 'sometimes' : 'required', ...match (rtrim($kind, '?')) {
+            $presence = $kind === 'nullable_id' ? 'present' : (str_ends_with($kind, '?') ? 'sometimes' : 'required');
+            $rules[$field] = [$presence, ...match (rtrim($kind, '?')) {
                 'id' => ['integer', 'min:1'], 'cursor' => ['integer', 'min:0'],
+                'nullable_id' => ['nullable', 'integer', 'min:1'],
+                'nullable_note' => ['nullable', 'string', 'max:10000'],
+                'quote_text' => ['nullable', 'string', 'max:20000'],
+                'quote_line_slot' => ['string', 'max:100'],
+                'quote_quantity' => ['numeric', 'min:0.01', 'max:100000'],
+                'quote_amount' => ['numeric', 'min:0', 'max:9999999'],
+                'quote_vat' => ['numeric', 'min:0', 'max:100'],
+                'quote_discount_type' => ['in:amount,percent'],
+                'quote_cadence' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES))],
+                'sales_local_activity_type' => [\Illuminate\Validation\Rule::in(AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES)],
+                'lead_type' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Sales\Actions\EnsureSalesDefaults::TYPES))],
+                'lead_temperature' => ['integer', 'between:1,5'],
+                'lead_estimate' => ['integer', 'between:0,1000000'],
+                'stakeholder_note' => ['nullable', 'string', 'max:1000'],
+                'nullable_website' => ['nullable', 'url:http,https', 'regex:/\Ahttps?:\/\//', 'max:255'],
+                'nullable_quote_title' => ['nullable', 'string', 'max:255'],
+                'nullable_boolean' => ['nullable', 'boolean'],
+                'nullable_date' => ['nullable', 'date_format:Y-m-d'],
+                'timebank_history_source' => ['in:quick,ticket,adjustment,reversal'],
+                'timebank_adjustment_mode' => ['in:restore,zero,custom'],
+                'timebank_minutes' => ['integer', 'between:0,52560000'],
+                'preview_proof' => ['string', 'max:20000', 'regex:/\A[A-Za-z0-9+\/]+={0,2}\z/'],
+                'task_form_catalog' => [\Illuminate\Validation\Rule::in(AgentCustomerRecords::TASK_FORM_CATALOGS)],
+                'boolean' => ['boolean'],
                 'query' => ['string', 'min:1', 'max:180'],'direction' => ['in:asc,desc'],
                 'limit' => ['integer', 'between:1,100'], 'note' => ['string', 'max:10000'], 'uuid' => ['uuid'], 'date' => ['date_format:Y-m-d'],
                 'title' => ['string', 'max:180'],'minutes' => ['integer', 'between:1,1440'],
@@ -91,9 +133,19 @@ final class AgentAccessController extends Controller
         Validator::make($args, $rules)->validate();
         $correlation = $request->header('X-Correlation-ID');
         abort_unless(Str::isUuid($correlation), 422);
+        if ($tool === AgentExternalTicketCommands::ESCALATE) {
+            abort_unless(AgentToolCatalogue::eligible($definition, $caller->kind), 403);
+
+            return response()->json(AgentExternalTicketCommands::dispatch($request, $args, $correlation))
+                ->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentTimebankCommands::APPLY) {
+            return response()->json(AgentTimebankCommands::apply($request, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
         $result = DB::transaction(function () use ($request, $tool, $definition, $args, $data, $correlation): array {
             $principal = app(AgentAccessIdentity::class)->require($request, true);
-            abort_unless($this->permitted($request, $principal, $definition['permission']), 403);
+            abort_unless(AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permitted($request, $principal, $definition['permission']), 403);
             $client = isset($args['client_id']) ? (int) $args['client_id'] : null;
             $field = AgentGrantObject::field($definition);
             $object = $field !== null && isset($args[$field]) ? (int) $args[$field] : null;
@@ -102,7 +154,14 @@ final class AgentAccessController extends Controller
             }
             $ticketId = isset($args['ticket_id']) ? (int) $args['ticket_id'] : null;
             $result = match ($tool) {
-                'nexum.tasks.children', 'nexum.tasks.dependencies' => AgentCustomerRecords::relatedTasks($tool, $args, $request->user(), $principal),
+                AgentExternalTicketCommands::DESTINATION => AgentExternalTicketCommands::readDestination($principal, $args),
+                AgentExternalTicketCommands::RECEIPT => AgentExternalTicketCommands::readReceipt($request, $args),
+                AgentTimebankCommands::PREVIEW, AgentTimebankCommands::RECEIPT => AgentTimebankCommands::read($request, $principal, $tool, $args),
+                'nexum.tasks.create_context', 'nexum.tasks.form_options', 'nexum.tasks.guide' => AgentCustomerRecords::taskReferences($tool, $args),
+                'nexum.tasks.capabilities' => $this->taskCapabilities($request, $principal, $client, (int) $args['task_id']),
+                'nexum.tasks.children', 'nexum.tasks.dependencies', 'nexum.tasks.checklist',
+                'nexum.tasks.status_options', 'nexum.tasks.assignee_options', 'nexum.tasks.context',
+                'nexum.tasks.activities', 'nexum.tasks.time_entries' => AgentCustomerRecords::relatedTasks($tool, $args, $request->user(), $principal),
                 'nexum.clients.list','nexum.leads.list' => $this->clients($principal, $args, $tool),
                 'nexum.leads.get' => app(\App\Modules\Sales\Actions\SalesLeadWorkflow::class)->leadCandidateQuery()->findOrFail($client)->only(['id', 'name', 'client_number', 'lead_temperature', 'sales_category_id']),
                 'nexum.clients.get' => Client::query()->select(['id', 'name', 'client_number'])->findOrFail($client)->only(['id', 'name', 'client_number']),
@@ -114,8 +173,17 @@ final class AgentAccessController extends Controller
                 'nexum.mail.ticket_delivery_status' => $this->mailStatus($request, $this->ticket($client, $ticketId), (int) $args['communication_id']),
                 'nexum.reports.ticket_status_counts' => $this->ticketReport($client, $args['from'], $args['through']),
                 default => match (true) {
+                    isset(AgentAssetRecords::definitions()[$tool]) => AgentAssetRecords::read($tool, $args, $request->user()),
+                    isset(AgentLicenceRecords::definitions()[$tool]) => AgentLicenceRecords::read($tool, $args),
+                    isset(AgentSalesQuotes::reads()[$tool]) => AgentSalesQuotes::read($tool, $args),
+                    isset(AgentSalesOpportunityTools::reads()[$tool]) => AgentSalesOpportunityTools::read($tool, $args),
+                    isset(AgentSalesLeadTools::reads()[$tool]) => AgentSalesLeadTools::read($tool, $args),
+                    isset(AgentCommercialRecords::definitions()[$tool]) => AgentCommercialRecords::read($tool, $args, $request),
                     isset(AgentBusinessCommands::definitions()[$tool]) => AgentBusinessCommands::execute($request, $principal, $tool, $args, $correlation, $data['task_reference'] ?? null),
                     isset(AgentTicketRecords::definitions()[$tool]) => AgentTicketRecords::read($tool, $this->ticket($client, $ticketId), $args, $request),
+                    isset(AgentTicketWorkflowRecords::definitions()[$tool]) => AgentTicketWorkflowRecords::read($tool, $this->ticket($client, $ticketId), $args),
+                    isset(AgentTicketMailbox::definitions()[$tool]) => AgentTicketMailbox::read($tool, $this->ticket($client, $ticketId), $args, $request),
+                    isset(AgentTicketRelationshipRecords::definitions()[$tool]) => AgentTicketRelationshipRecords::read($tool, $this->ticket($client, $ticketId), $args, $request),
                     default => AgentCustomerRecords::read($tool, $args, $request->user()),
                 },
             };
@@ -143,6 +211,29 @@ final class AgentAccessController extends Controller
         }
 
         return app(DomainApiAuthorization::class)->permits($request, $permission);
+    }
+
+    private function taskCapabilities(Request $request, stdClass $principal, int $client, int $taskId): array
+    {
+        $task = \App\Modules\Task\Models\Task::query()->where('client_id', $client)->findOrFail($taskId);
+        app(\App\Modules\Task\Services\TaskApiScope::class)->assert($task, $request->user());
+        $granted = AgentAccessIdentity::grants($principal)->where('client_id', $client)
+            ->whereIn('object_id', [0, $taskId])->get(['tool', 'object_id'])->groupBy('tool');
+        $tools = [];
+        foreach (AgentToolCatalogue::definitions() as $name => $definition) {
+            if (! str_starts_with($name, 'nexum.tasks.') || ! isset($granted[$name])) {
+                continue;
+            }
+            if (AgentGrantObject::field($definition) === null && ! $granted[$name]->contains(fn ($grant) => (int) $grant->object_id === 0)) {
+                continue;
+            }
+            if ($this->permitted($request, $principal, $definition['permission'])) {
+                $tools[] = $name;
+            }
+        }
+        sort($tools, SORT_STRING);
+
+        return ['client_id' => $client, 'task_id' => $taskId, 'tools' => $tools, 'runtime_checks_required' => true];
     }
 
     private function ticket(int $client, int $id, bool $lock = false): Ticket

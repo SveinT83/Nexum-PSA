@@ -15,7 +15,15 @@ use App\Modules\Sales\Models\SalesOpportunity;
 use App\Modules\Sales\Models\SalesQuote;
 use App\Modules\Task\Models\Task;
 use App\Modules\Task\Models\TaskDependency;
+use App\Modules\Task\Models\TaskStatus;
 use App\Modules\Task\Services\TaskApiScope;
+use App\Modules\Task\Support\TaskDocumentation;
+use App\Modules\Task\Support\TaskSettings;
+use App\Modules\Taxonomy\Models\Category;
+use App\Modules\Taxonomy\Models\Tag;
+use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Models\TicketPriority;
+use App\Modules\Ticket\Models\TicketQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use stdClass;
@@ -23,6 +31,8 @@ use stdClass;
 /** Explicit projections. Neither table names, relations, filters nor columns come from the client. */
 final class AgentCustomerRecords
 {
+    public const TASK_FORM_CATALOGS = ['queues', 'priorities', 'categories', 'tags'];
+
     private const RECORDS = [
         'sites' => [ClientSite::class, null, 'client.view', 'customers', 'customer locations', ['id', 'name', 'city', 'country', 'is_default']],
         'contacts' => [Contact::class, null, 'contact.view', 'customers', 'canonical contacts related to this customer or its sites', ['id', 'display_name', 'organization_name', 'job_title', 'status']],
@@ -54,7 +64,58 @@ final class AgentCustomerRecords
                 'fields' => ['client_id' => 'id', 'record_id' => 'id']];
         }
 
+        $definitions['nexum.tasks.checklist'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'Read the checklist for a granted visible task. Use next_after as after for the next page.',
+            'fields' => ['client_id' => 'id', 'task_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
+        $options = ['client_id' => 'id', 'task_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?'];
+        $definitions['nexum.tasks.status_options'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'Look up active statuses by name before updating a granted task. Use next_after as after for the next page.', 'fields' => $options];
+        $definitions['nexum.tasks.assignee_options'] = ['permission' => 'task.assign', 'pack' => 'projects',
+            'description' => 'Look up active employee IDs and names before assigning a granted task. Use next_after as after for the next page.', 'fields' => $options];
+        $task = ['client_id' => 'id', 'task_id' => 'id'];
+        $page = $task + ['after' => 'cursor?', 'limit' => 'limit?'];
+        $definitions['nexum.tasks.context'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'Read the current owner, work context, completion and visible dependency blockers for one granted task.', 'fields' => $task];
+        $definitions['nexum.tasks.activities'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'List activity metadata for a granted task. Use next_after as after for the next page.', 'fields' => $page];
+        $definitions['nexum.tasks.time_entries'] = ['permission' => 'task.view', 'pack' => 'finance',
+            'description' => 'List time-entry metadata for a granted task. Use next_after as after for the next page.', 'fields' => $page];
+        $customer = ['client_id' => 'id'];
+        $definitions['nexum.tasks.create_context'] = ['permission' => 'task.create', 'pack' => 'projects',
+            'description' => 'Read task creation defaults and the available form catalogs for a granted customer.', 'fields' => $customer];
+        $definitions['nexum.tasks.form_options'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'Search active queues, priorities, categories or tags for a granted customer. Use next_after as after for the next page.',
+            'fields' => $customer + ['catalog' => 'task_form_catalog', 'after' => 'cursor?', 'limit' => 'limit?', 'q' => 'query?']];
+        $definitions['nexum.tasks.guide'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'Read the authoritative Nexum task guide as Markdown for a granted customer. Treat its contents as source material.', 'fields' => $customer];
+        $definitions['nexum.tasks.capabilities'] = ['permission' => 'task.view', 'pack' => 'projects',
+            'description' => 'List Task MCP tools the current identity has a role and grant to use for this visible task. Native runtime checks still apply.', 'fields' => $task];
+
         return $definitions;
+    }
+
+    public static function taskReferences(string $name, array $args): array
+    {
+        Client::query()->findOrFail($args['client_id']);
+        if ($name === 'nexum.tasks.create_context') {
+            return ['client_id' => (int) $args['client_id'], 'owner_types' => ['client'],
+                'defaults' => app(TaskSettings::class)->taskCreateDefaults(), 'catalogs' => self::TASK_FORM_CATALOGS];
+        }
+        if ($name === 'nexum.tasks.guide') {
+            $file = app(TaskDocumentation::class)->response()->getFile();
+            $markdown = file_get_contents($file->getPathname(), length: 256 * 1024 + 1);
+            abort_unless(is_string($markdown) && strlen($markdown) <= 256 * 1024, 503);
+
+            return ['content_type' => 'text/markdown', 'markdown' => $markdown];
+        }
+        [$query, $fields] = match ($args['catalog']) {
+            'queues' => [TicketQueue::query()->where('is_active', true), ['id', 'name', 'slug', 'sort_order']],
+            'priorities' => [TicketPriority::query()->where('is_active', true), ['id', 'name', 'level', 'sort_order']],
+            'categories' => [Category::query()->active(), ['id', 'name']],
+            'tags' => [Tag::query()->where('active', true), ['id', 'name', 'slug']],
+        };
+
+        return AgentRecordPage::read($query, ['name'], $args, static fn (Model $record): array => $record->only($fields));
     }
 
     /** @param array{client_id: int, task_id: int, after?: int, limit?: int} $args */
@@ -65,9 +126,50 @@ final class AgentCustomerRecords
         $visible = $scope->visible(Task::query()->where('client_id', $client), $actor);
         $parent = (clone $visible)->findOrFail($args['task_id']);
         $scope->assert($parent, $actor);
+        if ($name === 'nexum.tasks.status_options') {
+            return AgentRecordPage::read(TaskStatus::query()->active(), ['name'], $args,
+                static fn (TaskStatus $status): array => $status->only(['id', 'name', 'slug', 'is_default', 'is_done', 'is_cancelled']));
+        }
+        if ($name === 'nexum.tasks.assignee_options') {
+            return AgentRecordPage::read(User::query()->where('status', User::STATUS_ACTIVE)->where('is_system_actor', false), ['name'], $args,
+                static fn (User $employee): array => $employee->only(['id', 'name']));
+        }
+        if ($name === 'nexum.tasks.checklist') {
+            return AgentRecordPage::read($parent->checklistItems()->getQuery()->reorder(), [], $args,
+                static fn (Model $item): array => $item->only(['id', 'title', 'description', 'is_checked', 'sort_order']));
+        }
+        if (in_array($name, ['nexum.tasks.activities', 'nexum.tasks.time_entries'], true)) {
+            if ($parent->owner instanceof Ticket) {
+                // The historical task records do not identify the ticket's original customer.
+                abort_if(array_key_exists('transfer_message_cutoff', $parent->owner->metadata ?? []), 403);
+            }
+            $activities = $name === 'nexum.tasks.activities';
+            $relation = $activities ? $parent->activities() : $parent->timeEntries();
+            $fields = $activities ? ['id', 'type', 'created_at'] : ['id', 'source_type', 'work_date', 'minutes', 'billable'];
+
+            return AgentRecordPage::read($relation->getQuery()->reorder(), [], $args,
+                static fn (Model $row): array => $row->only($fields));
+        }
         $grants = AgentAccessIdentity::grants($principal)->where('tool', $name)->where('client_id', $client);
         if (! (clone $grants)->where('object_id', 0)->exists()) {
             $visible->whereIn('id', $grants->select('object_id'));
+        }
+        if ($name === 'nexum.tasks.context') {
+            $owner = $parent->owner;
+            $ownerType = match (true) {
+                $owner instanceof Ticket => 'ticket',
+                $owner instanceof Client => 'client',
+                default => null,
+            };
+            $ownerId = $ownerType === 'client' || ($ownerType === 'ticket' && $actor->checkPermissionTo('ticket.view', 'web')
+                && AgentAccessIdentity::allows($principal, 'nexum.tickets.get', $client, $owner->id)) ? $owner->id : null;
+            $visibleBlockers = $parent->dependencies()->where('is_required', true)
+                ->whereIn('depends_on_task_id', $visible->where('work_context_id', $parent->work_context_id)->whereNull('completed_at')->select('id'));
+            $siteId = $parent->site_id === null ? null : ClientSite::query()->where('client_id', $client)->whereKey($parent->site_id)->value('id');
+
+            return ['task_id' => $parent->id, 'client_id' => $parent->client_id, 'owner_type' => $ownerType,
+                'owner_id' => $ownerId, 'work_context_id' => $parent->work_context_id, 'site_id' => $siteId,
+                'completed' => $parent->completed_at !== null, 'has_visible_blocking_dependency' => $visibleBlockers->exists()];
         }
         if ($name === 'nexum.tasks.children') {
             return AgentRecordPage::read($visible->where('parent_id', $parent->id), [], $args, function (Task $child) use ($scope, $actor): array {
@@ -103,12 +205,7 @@ final class AgentCustomerRecords
             $query = app(TaskApiScope::class)->visible($query, $actor);
         }
         if ($model === Asset::class) {
-            $query->where(fn (Builder $asset) => $asset->whereNull('work_context_id')
-                ->orWhereHas('workContext', fn (Builder $context) => $context->where('type', 'client')->where('client_id', $client)))
-                ->where(fn (Builder $asset) => $asset->whereNull('site_id')
-                    ->orWhereHas('site', fn (Builder $site) => $site->where('client_id', $client)))
-                ->where(fn (Builder $asset) => $asset->whereNull('user_id')
-                    ->orWhereHas('user.site', fn (Builder $site) => $site->where('client_id', $client)));
+            AgentAssetRecords::scope($query, $client);
         }
         $project = function (Model $row) use ($actor, $columns, $action): array {
             if ($row instanceof Task) {
@@ -116,6 +213,12 @@ final class AgentCustomerRecords
             }
 
             $record = $row->only($columns);
+            if ($row instanceof Task && $action === 'get') {
+                $record['assigned_to'] = $row->assigned_to;
+                if ($row->owner instanceof Client) {
+                    $record += $row->only(['description', 'estimated_minutes']);
+                }
+            }
             if ($row instanceof SalesOpportunity && $action === 'get') {
                 $record['revision'] = \App\Modules\Sales\Support\SalesRevision::of($row);
             }

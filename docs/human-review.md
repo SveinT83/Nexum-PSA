@@ -20,6 +20,11 @@ The first activation automatically rolled back after a serialized route cache fa
 
 ## HR-2026-12-01-AGENTKONTORET-DIRECT — Customer-scoped direct MCP access
 
+- [ ] On a synthetic sale, compare the quote version, customer preview, acceptance and conversion data with the Sales API. Prepare and edit a draft with its current revision, check the original receipt and verify rejection for another opportunity.
+- [ ] With a test employee and a shared mailbox, mix messages from two tickets in one conversation. Check the visible message IDs, revoke mailbox membership and repeat. Verify that a machine identity cannot list or execute these employee Mail tools.
+- [ ] Verify contract pricing, timebank and licence status for two customers with different grants. For a relationship escalation use an isolated recipient, verify both target grants and reconcile a lost response before retrying.
+
+- [ ] Using a synthetic agent on a granted task and ticket, read task defaults and form options, confirm the task capability view changes after grant removal, and verify the narrow ticket context, rate choices, workflow records and transfer denials. Compare native read-back and confirm no protected notes, evidence sources or earlier customer history are returned.
 - [ ] In a synthetic mailbox, verify ticket thread links, mailbox revocation and suppression after ticket transfer. Verify the legacy Mail client with its existing personal access.
 - [ ] On controlled data, verify that private and other-customer tasks are absent from both dependency and child pages. With a ticket supervisor, preview the rule-selected technician, apply once, reconcile the receipt and check native ownership and the recorded actor.
 

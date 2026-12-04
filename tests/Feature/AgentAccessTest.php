@@ -6,6 +6,7 @@ use App\Models\Clients\Client;
 use App\Models\Clients\ClientSite;
 use App\Models\Core\User;
 use App\Models\Tech\Work\Assets\Asset;
+use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use App\Modules\Ticket\Actions\StoreTicket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,31 +56,44 @@ final class AgentAccessTest extends TestCase
         $principal = (string) Str::uuid();
         config(['agent-access.organization_id' => $organization, 'agent-access.environment' => 'test']);
         $agent = User::factory()->create(['is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$principal, 'status' => User::STATUS_DISABLED]);
-        $token = $agent->createToken('catalogue boundary test', ['nexum.mcp.use'], now()->addHour());
+        $token = $agent->createToken('catalogue boundary test', ['nexum.mcp.use'], now()->addDay());
         $customer = Client::factory()->create();
         $other = Client::factory()->create();
         DB::table('mcp_principals')->insert(['id' => $principal, 'user_id' => $agent->id, 'kind' => 'agent', 'environment' => 'test',
-            'organization_id' => $organization, 'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
+            'organization_id' => $organization, 'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addDay()]);
         $headers = ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Principal' => $principal, 'X-Nexum-Expected-Kind' => 'agent',
             'X-Nexum-Expected-User' => (string) $agent->id, 'X-Correlation-ID' => (string) Str::uuid()];
         $call = fn (string $name, array $arguments) => $this->postJson('/api/v1/agent-access/tools/'.$name, ['arguments' => $arguments], $headers);
         $definitions = AgentToolCatalogue::definitions();
+        $names = array_keys($definitions);
+        $startRateWindow = function (int $index): void {
+            if ($index % 100 === 0) {
+                $this->travel(61)->seconds();
+            }
+        };
         foreach (array_unique(array_column($definitions, 'permission')) as $permission) {
             $agent->givePermissionTo(Permission::findOrCreate($permission, 'web'));
         }
-        foreach ($definitions as $name => $definition) {
+        foreach ($names as $index => $name) {
+            $startRateWindow($index);
             $call($name, [])->assertForbidden();
             DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $customer->id, 'tool' => $name]);
         }
         $this->travel(61)->seconds();
         $listed = array_column($this->getJson('/api/v1/agent-access/catalogue', $headers)->assertOk()->json('tools'), 'name');
-        foreach ($definitions as $name => $definition) {
+        foreach ($names as $index => $name) {
+            $startRateWindow($index);
+            if (! AgentToolCatalogue::eligible($definitions[$name], 'agent') || $definitions[$name]['pack'] === AgentExternalTicketCommands::PACKAGE) {
+                $this->assertNotContains($name, $listed);
+                $call($name, [])->assertForbidden();
+                continue;
+            }
             $this->assertContains($name, $listed);
             $call($name, ['unrecognized' => 'invalid'])->assertUnprocessable();
         }
-        $this->travel(61)->seconds();
-        foreach ($definitions as $name => $definition) {
-            $schema = AgentToolCatalogue::contract($name, $definition)['inputSchema'];
+        foreach ($names as $index => $name) {
+            $startRateWindow($index);
+            $schema = AgentToolCatalogue::contract($name, $definitions[$name])['inputSchema'];
             if (! isset($schema['properties']['client_id'])) {
                 $response = $call($name, [])->assertOk()->json('items');
                 $this->assertNotContains($other->id, array_column($response, 'id'));
@@ -94,6 +108,9 @@ final class AgentAccessTest extends TestCase
                     ($property['format'] ?? null) === 'uuid' => (string) Str::uuid(),
                     ($property['format'] ?? null) === 'date' => '2026-12-01',
                     $property['type'] === 'integer' => $property['minimum'] ?? 1,
+                    $property['type'] === 'number' => $property['minimum'] ?? 1,
+                    $property['type'] === 'boolean' => false,
+                    $property['type'] === ['integer', 'null'] => null,
                     $field === 'expected_revision' => str_repeat('0', 64),
                     default => 'controlled fixture',
                 };
@@ -396,8 +413,94 @@ final class AgentAccessTest extends TestCase
                 $entry = $post('nexum.tasks.register_time', $time)->assertOk()->json();
                 $post('nexum.tasks.register_time', $time)->assertExactJson($entry);
                 $post('nexum.tasks.register_time_receipt', ['client_id' => $client->id, 'idempotency_key' => $time['idempotency_key']])->assertExactJson($entry);
+                $task = \App\Modules\Task\Models\Task::query()->findOrFail($out['object_id']);
+                $this->travel(61)->seconds();
+                $taskScope = ['client_id' => $client->id, 'task_id' => $task->id];
+                $detailsKey = (string) Str::uuid();
+                $details = $taskScope + ['idempotency_key' => $detailsKey, 'description' => 'Details fixture', 'due_at' => '2026-12-15', 'estimated_minutes' => 45];
+                $updated = $post('nexum.tasks.update_details', $details)->assertOk()->assertJsonPath('object_id', $task->id)->json();
+                $post('nexum.tasks.update_details', $details)->assertExactJson($updated);
+                $post('nexum.tasks.update_details_receipt', ['client_id' => $client->id, 'scope_id' => $task->id, 'idempotency_key' => $detailsKey])->assertExactJson($updated);
+                $this->assertSame('2026-12-15', $task->refresh()->due_at->toDateString());
+                $post('nexum.tasks.update_details', $taskScope + ['idempotency_key' => (string) Str::uuid(), 'due_at' => null])->assertOk();
+                $post('nexum.tasks.get', ['client_id' => $client->id, 'record_id' => $task->id])->assertOk()
+                    ->assertJsonPath('description', 'Details fixture')->assertJsonPath('due_at', null);
+                $post('nexum.tasks.update_details', $taskScope + ['idempotency_key' => (string) Str::uuid()])->assertUnprocessable();
+                $customerArgs = ['client_id' => $client->id];
+                $post('nexum.tasks.create_context', $customerArgs)->assertOk()->assertJsonPath('client_id', $client->id)
+                    ->assertJsonPath('defaults.status_id', $task->status_id)->assertJsonPath('owner_types', ['client']);
+                $tag = \App\Modules\Taxonomy\Models\Tag::query()->create(['name' => 'MCP form fixture tag', 'active' => true]);
+                \App\Modules\Taxonomy\Models\Tag::query()->create(['name' => 'MCP form fixture tag inactive', 'active' => false]);
+                $post('nexum.tasks.form_options', $customerArgs + ['catalog' => 'tags', 'q' => 'MCP form fixture tag'])
+                    ->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $tag->id);
+                $post('nexum.tasks.form_options', $customerArgs + ['catalog' => 'contacts'])->assertUnprocessable();
+                $guide = $post('nexum.tasks.guide', $customerArgs)->assertOk()->assertJsonPath('content_type', 'text/markdown')->assertJsonMissingPath('path');
+                $this->assertSame(file_get_contents(app_path('Modules/Task/Docs/knowledge/task-overview.md')), $guide->json('markdown'));
+                $capabilities = $post('nexum.tasks.capabilities', $taskScope)->assertOk()->assertJsonPath('runtime_checks_required', true);
+                $this->assertContains('nexum.tasks.set_status', $capabilities->json('tools'));
+                $statusGrant = ['principal_id' => $principal, 'client_id' => $client->id, 'tool' => 'nexum.tasks.set_status'];
+                DB::table('mcp_tool_grants')->where($statusGrant)->delete();
+                $this->assertNotContains('nexum.tasks.set_status', $post('nexum.tasks.capabilities', $taskScope)->assertOk()->json('tools'));
+                DB::table('mcp_tool_grants')->insert($statusGrant);
+                $post('nexum.tasks.context', $taskScope)->assertOk()->assertJsonPath('owner_type', 'client')
+                    ->assertJsonPath('owner_id', $client->id)->assertJsonPath('completed', false);
+                $post('nexum.tasks.time_entries', $taskScope)->assertOk()->assertJsonPath('items.0.minutes', 15)->assertJsonMissingPath('items.0.note');
+                $readTask = fn () => $post('nexum.tasks.get', ['client_id' => $client->id, 'record_id' => $task->id])->assertOk();
+                $assignee = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+                $post('nexum.tasks.assignee_options', $taskScope + ['q' => $assignee->name])->assertOk()
+                    ->assertJsonPath('items.0.id', $assignee->id)->assertJsonMissingPath('items.0.email');
+                $post('nexum.tasks.assignee_options', $taskScope + ['q' => $actor->name])->assertOk()->assertJsonCount(0, 'items');
+                $post('nexum.tasks.assignee_options', array_replace($taskScope, ['client_id' => $other->id]))->assertForbidden();
+                $assign = $taskScope + ['assigned_to' => $assignee->id, 'idempotency_key' => (string) Str::uuid()];
+                $assignment = $post('nexum.tasks.assign', $assign)->assertOk()->json();
+                $post('nexum.tasks.assign', $assign)->assertExactJson($assignment);
+                $post('nexum.tasks.assign_receipt', ['client_id' => $client->id, 'scope_id' => $task->id, 'idempotency_key' => $assign['idempotency_key']])->assertExactJson($assignment);
+                $readTask()->assertJsonPath('assigned_to', $assignee->id);
+                $post('nexum.tasks.assign', $taskScope + ['idempotency_key' => (string) Str::uuid()])->assertUnprocessable();
+                $post('nexum.tasks.assign', array_replace($assign, ['assigned_to' => $actor->id, 'idempotency_key' => (string) Str::uuid()]))->assertUnprocessable();
+                $post('nexum.tasks.assign', array_replace($assign, ['assigned_to' => null, 'idempotency_key' => (string) Str::uuid()]))->assertOk();
+                $readTask()->assertJsonPath('assigned_to', null);
+                $status = \App\Modules\Task\Models\TaskStatus::query()->create(['name' => 'MCP fixture status', 'is_active' => true, 'is_open' => true]);
+                \App\Modules\Task\Models\TaskStatus::query()->create(['name' => 'MCP fixture status inactive', 'is_active' => false]);
+                $post('nexum.tasks.status_options', $taskScope + ['q' => 'MCP fixture status'])->assertOk()
+                    ->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $status->id);
+                $post('nexum.tasks.status_options', array_replace($taskScope, ['task_id' => 999999]))->assertNotFound();
+                $statusArgs = $taskScope + ['status_id' => $status->id, 'idempotency_key' => (string) Str::uuid()];
+                $updatedStatus = $post('nexum.tasks.set_status', $statusArgs)->assertOk()->json();
+                $post('nexum.tasks.set_status', $statusArgs)->assertExactJson($updatedStatus);
+                $post('nexum.tasks.set_status_receipt', ['client_id' => $client->id, 'scope_id' => $task->id, 'idempotency_key' => $statusArgs['idempotency_key']])->assertExactJson($updatedStatus);
+                $readTask()->assertJsonPath('status_id', $status->id)->assertJsonPath('completed_at', null);
+                $this->assertSame(1, $task->activities()->where('type', 'status_changed')->count());
+                $item = $task->checklistItems()->create(['title' => 'Fixture completion gate']);
+                $complete = ['client_id' => $client->id, 'task_id' => $task->id, 'idempotency_key' => (string) Str::uuid()];
+                $post('nexum.tasks.complete', $complete)->assertUnprocessable();
+                $this->assertNull($task->refresh()->completed_at);
+                $post('nexum.tasks.complete_receipt', ['client_id' => $client->id, 'idempotency_key' => $complete['idempotency_key']])->assertJsonPath('status', 'not_found');
+                $checklist = ['client_id' => $client->id, 'task_id' => $task->id];
+                $post('nexum.tasks.checklist', $checklist)->assertOk()->assertJsonPath('items.0.id', $item->id)->assertJsonPath('items.0.is_checked', false);
+                $check = $checklist + ['item_id' => $item->id, 'is_checked' => true, 'idempotency_key' => (string) Str::uuid()];
+                $otherTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Other checklist fixture'], $owner, $client);
+                $post('nexum.tasks.set_checklist_item', array_replace($check, ['task_id' => $otherTask->id]))->assertNotFound();
+                $checked = $post('nexum.tasks.set_checklist_item', $check)->assertOk()->assertJsonPath('object_id', $item->id)->json();
+                $post('nexum.tasks.set_checklist_item', $check)->assertExactJson($checked);
+                $post('nexum.tasks.set_checklist_item', array_replace($check, ['is_checked' => false]))->assertConflict();
+                $post('nexum.tasks.set_checklist_item_receipt', ['client_id' => $client->id, 'scope_id' => $task->id, 'idempotency_key' => $check['idempotency_key']])->assertExactJson($checked);
+                $post('nexum.tasks.checklist', $checklist)->assertOk()->assertJsonPath('items.0.is_checked', true);
+                $post('nexum.tasks.set_checklist_item', array_replace($check, ['is_checked' => false, 'idempotency_key' => (string) Str::uuid()]))->assertOk();
+                $post('nexum.tasks.checklist', $checklist)->assertOk()->assertJsonPath('items.0.is_checked', false);
+                $post('nexum.tasks.set_checklist_item', array_replace($check, ['idempotency_key' => (string) Str::uuid()]))->assertOk();
+                $receipt = $post('nexum.tasks.complete', $complete)->assertOk()->assertJsonPath('object_id', $task->id)->json();
+                $post('nexum.tasks.complete', $complete)->assertExactJson($receipt);
+                $post('nexum.tasks.complete_receipt', ['client_id' => $client->id, 'idempotency_key' => $complete['idempotency_key']])->assertExactJson($receipt);
+                $this->assertSame($actor->id, (int) $task->refresh()->completed_by);
+                $this->assertSame(1, $task->activities()->where('type', 'completed')->count());
+                $post('nexum.tasks.context', $taskScope)->assertOk()->assertJsonPath('completed', true);
+                $activities = $post('nexum.tasks.activities', $taskScope)->assertOk()->json('items');
+                $this->assertContains('completed', array_column($activities, 'type'));
+                $this->assertArrayNotHasKey('body', $activities[0]);
             }
         }
+        $this->travel(61)->seconds();
         $contact = \App\Models\Clients\ClientUser::factory()->create(['client_site_id' => $site->id, 'email' => 'fixture@example.invalid', 'active' => true]);
         $ticket->forceFill(['contact_id' => $contact->id, 'portal_visible_at' => now()])->save();
         $ticketArgs = ['client_id' => $client->id, 'ticket_id' => $ticket->id];
@@ -421,9 +524,13 @@ final class AgentAccessTest extends TestCase
         $rule->update(['is_active' => false]);
         $privateTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Private fixture', 'visibility' => \App\Modules\Task\Models\Task::VISIBILITY_PRIVATE], $owner, $billingTicket);
         $billing = ['ticket_id' => $billingTicket->id, 'user_id' => $owner->id, 'type' => 'task_billing', 'work_date' => now()->toDateString(), 'minutes' => 10, 'billable' => true];
-        \App\Modules\Ticket\Models\TicketTimeEntry::create($billing + ['task_id' => $privateTask->id]);
+        $privateEntry = \App\Modules\Ticket\Models\TicketTimeEntry::create($billing + ['task_id' => $privateTask->id]);
         $post('nexum.tickets.time_entries', $billingArgs)->assertOk()->assertJsonCount(0, 'items');
+        $post('nexum.tickets.time_entry', $billingArgs + ['time_entry_id' => $privateEntry->id])->assertNotFound();
         $visibleTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Shared fixture'], $owner, $billingTicket);
+        $post('nexum.tasks.update_details', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'title' => 'Forbidden change', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
+        $post('nexum.tasks.complete', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'idempotency_key' => (string) Str::uuid()])->assertUnprocessable();
+        $this->assertNull($visibleTask->refresh()->completed_at);
         $storeTask = app(\App\Modules\Task\Actions\StoreTask::class);
         $parent = $storeTask->handle(['title' => 'Delivery'], $owner, $billingTicket);
         $foreignTask = $storeTask->handle(['title' => 'Other customer project'], $owner, $elsewhere);
@@ -432,6 +539,11 @@ final class AgentAccessTest extends TestCase
             $target->forceFill(['parent_id' => $parent->id])->save();
             $parent->dependencies()->create(['depends_on_task_id' => $target->id, 'dependency_type' => 'blocks_completion', 'is_required' => true]);
         }
+        $parentScope = ['client_id' => $client->id, 'task_id' => $parent->id];
+        $post('nexum.tasks.context', $parentScope)->assertOk()->assertJsonPath('has_visible_blocking_dependency', true);
+        DB::table('mcp_tool_grants')->where(['principal_id' => $principal, 'client_id' => $client->id, 'tool' => 'nexum.tasks.context'])->update(['object_id' => $parent->id]);
+        $post('nexum.tasks.context', $parentScope)->assertOk()->assertJsonPath('has_visible_blocking_dependency', false);
+        $post('nexum.tasks.time_entries', array_replace($parentScope, ['task_id' => $privateTask->id]))->assertNotFound();
         foreach (['nexum.tasks.children' => 'id', 'nexum.tasks.dependencies' => 'target.id'] as $name => $path) {
             $relationArgs = ['client_id' => $client->id, 'task_id' => $parent->id, 'limit' => 1];
             $firstPage = $post($name, $relationArgs)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.'.$path, $visibleTask->id);
@@ -446,14 +558,40 @@ final class AgentAccessTest extends TestCase
             $post($name, array_merge($relationArgs, ['task_id' => $visibleTask->id]))->assertForbidden();
         }
         $visibleEntry = \App\Modules\Ticket\Models\TicketTimeEntry::create($billing + ['task_id' => $visibleTask->id]);
-        $post('nexum.tickets.time_entries', $billingArgs)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $visibleEntry->id);
+        $time = $post('nexum.tickets.time_entries', $billingArgs)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $visibleEntry->id)->json('items.0');
+        $post('nexum.tickets.time_entry', $billingArgs + ['time_entry_id' => $visibleEntry->id])->assertOk()->assertExactJson($time);
+        $cost = $billingTicket->costEntries()->create(['item_name' => 'Fixture', 'quantity' => 2, 'unit_price_ex_vat' => '25.00',
+            'currency' => 'NOK', 'status' => 'actual', 'billing_status' => 'pending']);
+        $costData = $post('nexum.tickets.cost_entries', $billingArgs)->assertOk()->json('items.0');
+        $post('nexum.tickets.cost_entry', $billingArgs + ['cost_entry_id' => $cost->id])->assertOk()->assertExactJson($costData);
+        $post('nexum.tickets.cost_entry', $ticketArgs + ['cost_entry_id' => $cost->id])->assertNotFound();
         foreach (['workflow_options', 'conversation', 'attachments', 'cost_entries', 'time_entries', 'planned_lines'] as $record) {
             $post('nexum.tickets.'.$record, $ticketArgs)->assertOk();
             $post('nexum.tickets.'.$record, array_merge($ticketArgs, ['ticket_id' => $elsewhere->id]))->assertNotFound();
         }
         $post('nexum.tickets.conversation', $ticketArgs)->assertJsonPath('items.0.id', $first['note_id']);
+        $attachment = $ticket->attachments()->create(['ticket_message_id' => $first['note_id'], 'filename' => 'fixture.txt',
+            'content_type' => 'text/plain', 'size_bytes' => 17, 'path' => 'private/attachments/fixture.txt']);
+        $attachmentArgs = $ticketArgs + ['attachment_id' => $attachment->id];
+        $metadata = $post('nexum.tickets.attachments', $ticketArgs)->assertOk()->json('items.0');
+        $this->assertSame($attachment->id, $metadata['id']);
+        $post('nexum.tickets.attachment', $attachmentArgs)->assertOk()->assertExactJson($metadata)->assertJsonMissingPath('path');
+        $post('nexum.tickets.attachment', array_replace($attachmentArgs, ['ticket_id' => $billingTicket->id]))->assertNotFound();
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        $chunk = str_repeat('a', 512 * 1024);
+        $disk->put($attachment->path, $chunk."\x00\xff");
+        $page = $post('nexum.tickets.download_attachment', $attachmentArgs)->assertOk()->assertJsonMissingPath('path')->json();
+        $this->assertSame(strlen($chunk), $page['next_offset']);
+        $this->assertSame($chunk, base64_decode($page['content_base64'], true));
+        $last = $post('nexum.tickets.download_attachment', $attachmentArgs + ['offset' => $page['next_offset']])->assertOk()->assertJsonPath('next_offset', null)->json();
+        $this->assertSame("\x00\xff", base64_decode($last['content_base64'], true));
+        $post('nexum.tickets.download_attachment', $attachmentArgs + ['offset' => strlen($chunk) + 3])->assertUnprocessable();
+        $post('nexum.tickets.download_attachment', array_replace($attachmentArgs, ['ticket_id' => $billingTicket->id]))->assertNotFound();
         $ticket->forceFill(['metadata' => ['transfer_message_cutoff' => $first['note_id']]])->save();
         $post('nexum.tickets.conversation', $ticketArgs)->assertJsonCount(0, 'items');
+        $post('nexum.tickets.attachment', $attachmentArgs)->assertNotFound();
+        $post('nexum.tickets.attachments', $ticketArgs)->assertJsonCount(0, 'items');
+        $post('nexum.tickets.download_attachment', $attachmentArgs)->assertNotFound();
         $post('nexum.tickets.cost_entries', $ticketArgs)->assertForbidden();
         $revision = fn () => $post('nexum.tickets.get', $ticketArgs)->assertOk()->json('revision');
         $send = $ticketArgs + ['body' => 'Controlled notification', 'idempotency_key' => (string) Str::uuid(), 'expected_revision' => $revision()];

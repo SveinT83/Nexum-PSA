@@ -12,7 +12,7 @@ final class AgentRecordPage
         $limit = (int) ($args['limit'] ?? 25);
         $descending = ($args['direction'] ?? 'asc') === 'desc';
         if (isset($args['after'])) {
-            $query->where('id', $descending ? '<' : '>', (int) $args['after']);
+            $query->where('id', $descending ? '<' : '>', $args['after']);
         }
         if (isset($args['q'])) {
             $needle = '%'.strtr($args['q'], ['!' => '!!', '%' => '!%', '_' => '!_']).'%';

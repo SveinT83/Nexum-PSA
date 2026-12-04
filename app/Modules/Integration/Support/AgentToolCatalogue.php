@@ -4,6 +4,11 @@ namespace App\Modules\Integration\Support;
 
 final class AgentToolCatalogue
 {
+    public static function eligible(array $definition, string $kind): bool
+    {
+        return in_array($kind, $definition['principal_kinds'] ?? ['employee', 'agent'], true);
+    }
+
     /** @return array<string, array{permission: string, pack: string, description: string, fields: array<string,string>}> */
     public static function definitions(): array
     {
@@ -21,7 +26,11 @@ final class AgentToolCatalogue
             'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed a note under this key. With an object-specific grant include the ticket ID in scope_id.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid', 'scope_id' => 'id?']],
             'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
-        ] + AgentCustomerRecords::definitions() + AgentTicketRecords::definitions() + AgentBusinessCommands::definitions();
+        ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
+            + AgentSalesLeadTools::reads()
+            + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
+            + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentLicenceRecords::definitions()
+            + AgentTimebankCommands::definitions() + AgentBusinessCommands::definitions();
     }
 
     /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
@@ -35,6 +44,30 @@ final class AgentToolCatalogue
             }
             $properties[$field] = match (rtrim($kind, '?')) {
                 'id' => ['type' => 'integer', 'minimum' => 1],
+                'nullable_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
+                'nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 10000],
+                'quote_text' => ['type' => ['string', 'null'], 'maxLength' => 20000],
+                'quote_line_slot' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
+                'quote_quantity' => ['type' => 'number', 'minimum' => 0.01, 'maximum' => 100000],
+                'quote_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999],
+                'quote_vat' => ['type' => 'number', 'minimum' => 0, 'maximum' => 100],
+                'quote_discount_type' => ['type' => 'string', 'enum' => ['amount', 'percent']],
+                'quote_cadence' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES)],
+                'sales_local_activity_type' => ['type' => 'string', 'enum' => AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES],
+                'lead_type' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Actions\EnsureSalesDefaults::TYPES)],
+                'lead_temperature' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
+                'lead_estimate' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 1000000],
+                'nullable_website' => ['type' => ['string', 'null'], 'format' => 'uri', 'pattern' => '^https?://', 'maxLength' => 255],
+                'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],
+                'nullable_quote_title' => ['type' => ['string', 'null'], 'maxLength' => 255],
+                'nullable_boolean' => ['type' => ['boolean', 'null']],
+                'nullable_date' => ['type' => ['string', 'null'], 'format' => 'date'],
+                'timebank_history_source' => ['type' => 'string', 'enum' => ['quick', 'ticket', 'adjustment', 'reversal']],
+                'timebank_adjustment_mode' => ['type' => 'string', 'enum' => ['restore', 'zero', 'custom']],
+                'timebank_minutes' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 52560000],
+                'preview_proof' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 20000, 'pattern' => '^[A-Za-z0-9+/]+={0,2}$'],
+                'task_form_catalog' => ['type' => 'string', 'enum' => AgentCustomerRecords::TASK_FORM_CATALOGS],
+                'boolean' => ['type' => 'boolean'],
                 'cursor' => ['type' => 'integer', 'minimum' => 0],
                 'query' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 180],
                 'direction' => ['type' => 'string', 'enum' => ['asc', 'desc']],
@@ -59,6 +92,6 @@ final class AgentToolCatalogue
 
         return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
             'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost'], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply'], true)]];
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost', 'nexum.quotes.delete_line', 'nexum.leads.classify', AgentTimebankCommands::APPLY], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply', AgentExternalTicketCommands::ESCALATE], true)]];
     }
 }
