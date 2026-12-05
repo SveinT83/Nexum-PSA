@@ -15,17 +15,19 @@ python3 scripts/stage-agent-access-binding.py --stage "$release_stage"
 python3 scripts/stage-agent-access-binding.py --verify "$release_stage"
 ```
 
-4. Prepare the public OpenAPI descriptor outside served storage. The deployed hosting intake has optional quote-signature headers, a hosting-status operation and its own schemas. The active descriptor resides in shared storage across releases. Use a protected copy of the descriptor read from the live host. Extract the candidate descriptor from the approved Git commit using `git show` in a reviewed source checkout. The preparation command adds only the eight reviewed native operations, nine schemas and the Agent Access tag. It checks shared security-scheme compatibility and rejects conflicting names. [Intake release record](https://github.com/SveinT83/Nexum-PSA/issues/425)
+4. Prepare the public OpenAPI descriptor outside served storage. The deployed hosting intake has optional quote-signature headers, a hosting-status operation and its own schemas. The active descriptor resides in shared storage across releases. Use a protected copy from the live host. For the 684-tool release, extract both the reviewed 395-tool Git descriptor and the approved new descriptor. The helper installs the eight native operations, nine schemas and Agent Access tag. With `--previous` it also applies the reviewed changes to Lead Intelligence, Reports, Storage and Ticket Workflows. It verifies the referenced security schemes, retains unrelated installed fields and stops on conflicting changes. Record the two Git revisions and the file checksums in the release manifest. [Intake release record](https://github.com/SveinT83/Nexum-PSA/issues/425)
 
 ```sh
 umask 077
 cp --preserve=all "$served_descriptor" "$change_dir/api-before.json"
+git show "$reviewed_395_commit:storage/api-docs/api-docs.json" > "$change_dir/api-previous.json"
 git show "$native_commit:storage/api-docs/api-docs.json" > "$change_dir/api-native.json"
 python3 scripts/prepare-agent-access-openapi.py \
     --installed "$change_dir/api-before.json" \
+    --previous "$change_dir/api-previous.json" \
     --candidate "$change_dir/api-native.json" \
     --output "$change_dir/api-after.json"
-sha256sum "$change_dir/api-before.json" "$change_dir/api-after.json"
+sha256sum "$change_dir/api-before.json" "$change_dir/api-previous.json" "$change_dir/api-native.json" "$change_dir/api-after.json"
 ```
 
 5. Immediately before activation compare the live descriptor to the before-copy. A changed hash requires repeating preparation with the new baseline. Use the existing release activation to switch the application pointer, install the prepared descriptor by same-filesystem atomic rename with the original mode and ownership, reload PHP-FPM and run the normal health checks. Keep the change record and both descriptors in protected storage. Keep the original application release available.
