@@ -6,6 +6,12 @@ Merged to main in PR #421 (bd420741). Svein Tore approved the human-review check
 
 Production deployment and browser verification completed on VM169 on 2 December 2026. See the human-review entry for the four synthetic Ticket checks, scope and rollback.
 
+## Agentkontoret and direct MCP access (2026-12-01)
+
+Integration owns the [PSA implementation and review record](feature-slices/2026-12-01-agentkontoret-access.md). UserManagement owns protected non-login identity provisioning and rotation in [#417](https://github.com/SveinT83/Nexum-PSA/issues/417). Email owns the mailbox/customer authorization dependency in [Nexum Mail MCP #2](https://github.com/SveinT83/Nexum-Mail-MCP/issues/2). Production assignments remain subject to TRN-4 and TRN-3.
+
+Integration coordinates installed-module coverage with the respective domain owners in [#419](https://github.com/SveinT83/Nexum-PSA/issues/419). The application maintainer tracks the production dependency advisory review and proposed lockfile upgrade in [#420](https://github.com/SveinT83/Nexum-PSA/issues/420). Operations owns the target, monitoring, restore and production client checks in [deployment #4](https://github.com/SveinT83/mcp-deployment/issues/4).
+
 ## Approved issue release, 26 November 2026
 
 Svein Tore approved the Tripletex pairing and Ticket transfer (#411), scoped employee Commercial MCP (#412) and decimal cost form (#413) for Main and production. Dev tests and handbook verification are recorded in the issue RFCs and human-review entries. Employee connector read-back remains open.

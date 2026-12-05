@@ -21,6 +21,8 @@ class ClientTimeReportQuery
 {
     private const LIMIT = 10000;
 
+    public function __construct(private readonly bool $currentCustomerHistoryOnly = false) {}
+
     public function build(Client $client, User $actor, ?string $from, ?string $to): array
     {
         return DB::transaction(fn () => $this->materialize($client, $actor, $from, $to));
@@ -29,6 +31,8 @@ class ClientTimeReportQuery
     private function materialize(Client $client, User $actor, ?string $from, ?string $to): array
     {
         $tickets = $this->bounded($this->context(Ticket::withTrashed()->where('client_id', $client->id), $client)
+            ->when($this->currentCustomerHistoryOnly, fn (Builder $query) => $query->where(fn (Builder $history) => $history
+                ->whereNull('metadata')->orWhereJsonDoesntContainKey('metadata->transfer_message_cutoff')))
             ->with('status')->orderBy('id'));
         $ticketIds = $tickets->modelKeys();
         $tasks = app(TaskApiScope::class)->visible(
@@ -54,7 +58,11 @@ class ClientTimeReportQuery
             ->with(['user', 'allocation']), $from, $to)->orderBy('id'));
         $taskEntries = $this->bounded($this->dates(TaskTimeEntry::query()->whereIn('task_id', $taskIds)->with('user'), $from, $to)->orderBy('id'));
         $quickEntries = $this->bounded($this->dates(ClientContractTimeConsumption::query()
-            ->where('client_id', $client->id)->with(['user', 'contractItem']), $from, $to)->orderBy('id'));
+            ->where('client_id', $client->id)
+            ->when($this->currentCustomerHistoryOnly, fn (Builder $query) => $query
+                ->whereHas('contract', fn (Builder $contract) => $contract->where('client_id', $client->id))
+                ->whereHas('contractItem', fn (Builder $item) => $item->whereColumn('contract_items.contract_id', 'client_contract_time_consumptions.contract_id')))
+            ->with(['user', 'contractItem']), $from, $to)->orderBy('id'));
 
         $objects = collect();
         foreach ($tickets as $ticket) {

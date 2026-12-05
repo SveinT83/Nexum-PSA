@@ -6,7 +6,9 @@ use App\Models\Core\User;
 use App\Modules\Sales\Actions\EvaluateSalesQuoteApproval;
 use App\Modules\Sales\Actions\RecalculateSalesQuoteVersion;
 use App\Modules\Sales\Models\SalesActivity;
+use App\Modules\Sales\Models\SalesQuoteVersion;
 use App\Modules\Sales\Support\SalesQuotePresentation;
+use App\Modules\Sales\Support\TicketQuotePdfEvidence;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Models\TicketEvent;
 use App\Modules\Ticket\Services\TicketActionGuard;
@@ -66,9 +68,23 @@ class SendTicketSalesQuote
         }
 
         $sent = DB::transaction(function () use ($ticket, $data, $actor, $version) {
-            $version->loadMissing(['quote.opportunity.client', 'quote.opportunity.primaryContact', 'lines']);
+            $ticket = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
+            $context = $ticket->salesContext()->firstOrFail();
+            $opportunity = $context->opportunity()->lockForUpdate()->firstOrFail();
+            $version = SalesQuoteVersion::query()->with('quote')->lockForUpdate()->findOrFail($version->id);
+            if ($version->status !== 'draft' || (int) $opportunity->current_quote_version_id !== $version->id
+                || (int) $version->quote->opportunity_id !== $opportunity->id) {
+                throw ValidationException::withMessages(['quote' => 'A current draft Ticket quote is required.']);
+            }
+            $version->quote->setRelation('opportunity', $opportunity->loadMissing(['client', 'primaryContact']));
+            $version->loadMissing('lines');
+            $alreadyArchived = $ticket->events()->where('type', 'sales_quote_sent')->where('after->quote_version_id', $version->id)->exists();
+            $archiveCustomer = $alreadyArchived || (int) $context->quote_id !== $version->quote_id
+                ? null
+                : TicketQuotePdfEvidence::archiveCustomer($ticket, $opportunity, $version);
             $pdf = $this->renderPdf($version);
-            $path = 'sales/quote-snapshots/'.$version->quote->quote_key.'/v'.$version->version_number.'-'.hash('sha256', $pdf).'.pdf';
+            $sha = hash('sha256', $pdf);
+            $path = 'sales/quote-snapshots/'.$version->quote->quote_key.'/v'.$version->version_number.'-'.$sha.'.pdf';
             Storage::disk('local')->put($path, $pdf);
 
             $version->forceFill([
@@ -77,7 +93,7 @@ class SendTicketSalesQuote
                 'updated_by' => $actor->id,
                 'pdf_snapshot_disk' => 'local',
                 'pdf_snapshot_path' => $path,
-                'pdf_snapshot_sha256' => hash('sha256', $pdf),
+                'pdf_snapshot_sha256' => $sha,
             ])->save();
             $version->quote->forceFill(['status' => 'sent', 'current_version_id' => $version->id])->save();
             $opportunity = $version->quote->opportunity;
@@ -137,8 +153,8 @@ class SendTicketSalesQuote
                     'quote_version_id' => $version->id,
                     'ticket_message_id' => $message->id,
                     'attachment_id' => $attachment->id,
-                    'pdf_sha256' => $version->pdf_snapshot_sha256,
-                ],
+                    'pdf_sha256' => $sha,
+                ] + ($archiveCustomer === null ? [] : [TicketQuotePdfEvidence::ARCHIVE_CUSTOMER => $archiveCustomer]),
             ]);
 
             return $version->refresh();

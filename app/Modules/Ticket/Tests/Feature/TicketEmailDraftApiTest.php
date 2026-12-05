@@ -20,9 +20,12 @@ use App\Modules\Ticket\Jobs\SendTicketReplyEmail;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Models\TicketEmailOutboundCommunication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -184,6 +187,49 @@ class TicketEmailDraftApiTest extends TestCase
         $this->postJson(route('api.v1.tickets.email-relationships.reply-draft', [$this->ticket, $link->id]), ['mode' => 'reply', 'idempotency_key' => 'unpublished'])->assertUnprocessable();
         $this->assertSame(0, EmailComposerDraft::count());
         Http::assertNothingSent();
+    }
+
+    public function test_direct_thread_metadata_requires_native_mailbox_access_and_unambiguous_ticket_ownership(): void
+    {
+        [, , $link] = $this->linkedMessage(9201, '<direct-thread@example.test>');
+        $principal = (string) Str::uuid();
+        $org = (string) Str::uuid();
+        config(['agent-access.organization_id' => $org, 'agent-access.environment' => 'test']);
+        $token = $this->actor->createToken('direct employee fixture', ['nexum.mcp.use'], now()->addHour());
+        DB::table('mcp_principals')->insert(['id' => $principal, 'kind' => 'employee', 'organization_id' => $org, 'environment' => 'test',
+            'user_id' => $this->actor->id, 'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
+        foreach (['nexum.mail.ticket_threads', 'nexum.mail.ticket_delivery_status'] as $tool) {
+            DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $this->ticket->client_id, 'tool' => $tool]);
+        }
+        $headers = ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Expected-User' => (string) $this->actor->id,
+            'X-Nexum-Principal' => $principal, 'X-Nexum-Expected-Kind' => 'employee', 'X-Correlation-ID' => (string) Str::uuid()];
+        $args = ['client_id' => $this->ticket->client_id, 'ticket_id' => $this->ticket->id];
+        $read = function (string $tool, array $arguments) use ($headers) {
+            Auth::forgetGuards();
+
+            return $this->postJson('/api/v1/agent-access/tools/'.$tool, ['arguments' => $arguments], $headers);
+        };
+        $read('nexum.mail.ticket_threads', $args)->assertOk()->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $link->id)->assertJsonMissingPath('items.0.subject')->assertJsonMissingPath('items.0.body');
+        $foreign = Client::factory()->create();
+        $other = app(\App\Modules\Ticket\Actions\StoreTicket::class)->handle(['client_id' => $foreign->id, 'subject' => 'Other customer'], $this->actor);
+        $read('nexum.mail.ticket_threads', ['client_id' => $foreign->id, 'ticket_id' => $other->id])->assertForbidden();
+        $shared = $link->replicate();
+        $shared->ticket_id = $other->id;
+        $shared->save();
+        $read('nexum.mail.ticket_threads', $args)->assertExactJson(['items' => [], 'next_after' => null]);
+        $shared->delete();
+        $otherMailbox = $this->account->replicate();
+        $otherMailbox->address = 'second-mailbox@example.test';
+        $otherMailbox->save();
+        $link->conversation()->update(['account_id' => $otherMailbox->id]);
+        $read('nexum.mail.ticket_threads', $args)->assertExactJson(['items' => [], 'next_after' => null]);
+        $link->conversation()->update(['account_id' => $this->account->id]);
+        $this->actor->revokePermissionTo('email.inbox_view');
+        $read('nexum.mail.ticket_threads', $args)->assertExactJson(['items' => [], 'next_after' => null]);
+        $this->ticket->update(['metadata' => ['transfer_message_cutoff' => 0]]);
+        $read('nexum.mail.ticket_threads', $args)->assertForbidden();
+        $read('nexum.mail.ticket_delivery_status', $args + ['communication_id' => 1])->assertForbidden();
     }
 
     private function linkedMessage(int $uid, string $messageId, array $overrides = [], bool $linkToTicket = true): array

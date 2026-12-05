@@ -11,6 +11,7 @@ use App\Modules\Sales\DTOs\SalesWorkflowResult;
 use App\Modules\Sales\Models\SalesOpportunity;
 use App\Modules\Taxonomy\Models\Category;
 use App\Modules\Taxonomy\Models\Tag;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,22 +81,12 @@ class SalesLeadWorkflow
             ->distinct()
             ->pluck('tag_id');
 
-        $categories = Category::query()
-            ->active()
+        $categories = $this->classificationCategories()
             ->whereIn('id', $usedCategoryIds)
-            ->where(function ($query): void {
-                $query->whereNull('type')
-                    ->orWhereIn('type', ['sales', 'sales_lead', 'client', 'industry']);
-            })
             ->orderBy('name')
             ->get(['id', 'name', 'type']);
         $tags = Tag::query()->where('active', true)->whereIn('id', $usedTagIds)->orderBy('name')->get(['id', 'name', 'color']);
-        $classifyCategories = Category::query()
-            ->active()
-            ->where(function ($query): void {
-                $query->whereNull('type')
-                    ->orWhereIn('type', ['sales', 'sales_lead', 'client', 'industry']);
-            })
+        $classifyCategories = $this->classificationCategories()
             ->orderBy('name')
             ->get(['id', 'name', 'type']);
         $classifyTags = Tag::query()->where('active', true)->orderBy('name')->get(['id', 'name', 'color']);
@@ -117,28 +108,37 @@ class SalesLeadWorkflow
         ];
     }
 
-    public function updateClassification(Request $request, Client $lead): SalesWorkflowResult
+    public function classificationCategories(): Builder
+    {
+        return Category::query()->active()->where(function (Builder $query): void {
+            $query->whereNull('type')->orWhereIn('type', ['sales', 'sales_lead', 'client', 'industry']);
+        });
+    }
+
+    public function updateClassification(Request $request, Client $lead, bool $partial = false): SalesWorkflowResult
     {
         $data = DomainApiInput::validate($request, [
             'sales_category_id' => 'nullable|exists:categories,id',
-            'lead_temperature' => 'required|integer|min:1|max:5',
+            'lead_temperature' => ($partial ? 'sometimes' : 'required').'|integer|min:1|max:5',
             'website' => 'nullable|url|max:255',
             'tag_names' => 'array',
             'tag_names.*' => 'string|max:255',
         ]);
 
-        $lead->forceFill([
-            'sales_category_id' => $data['sales_category_id'] ?? null,
-            'lead_temperature' => $data['lead_temperature'],
-            'website' => $data['website'] ?? null,
-        ])->save();
+        $classification = array_intersect_key($data, array_flip(['sales_category_id', 'lead_temperature', 'website']));
+        if (! $partial) {
+            $classification += ['sales_category_id' => null, 'website' => null];
+        }
+        $lead->forceFill($classification)->save();
 
-        $lead->tags()->syncWithPivotValues($this->resolveSalesTagIds($data['tag_names'] ?? []), ['module' => 'sales']);
+        if (! $partial || array_key_exists('tag_names', $data)) {
+            $lead->tags()->syncWithPivotValues($this->resolveSalesTagIds($data['tag_names'] ?? []), ['module' => 'sales']);
+        }
 
         return new SalesWorkflowResult('success', 'Lead classification updated.', $lead->id);
     }
 
-    private function leadCandidateQuery()
+    public function leadCandidateQuery(): Builder
     {
         return Client::query()
             ->whereDoesntHave('contracts', function ($query): void {

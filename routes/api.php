@@ -21,6 +21,8 @@ require app_path('Modules/Integration/routes.php');
 unset($tdpsaLoadingCloudFactoryPublicRoutes);
 
 Route::prefix('v1')->name('api.v1.')->group(function () {
+    Route::get('agent-access/readiness', [\App\Modules\Integration\Controllers\Api\V1\AgentAccessController::class, 'readiness'])
+        ->middleware('throttle:60,1')->name('agent-access.readiness');
     $bookingPublicApiRoutes = true;
     require app_path('Modules/Booking/routes.php');
     unset($bookingPublicApiRoutes);

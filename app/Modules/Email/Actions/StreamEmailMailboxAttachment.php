@@ -32,6 +32,20 @@ final class StreamEmailMailboxAttachment
         MailboxAccessUseGuard $access,
         EmailCanonicalContentResolver $canonicalContent,
     ): StreamedResponse {
+        [$disk, $path, $name] = $this->authorizedFile($request, $placement, $attachment, $mailboxAccess, $access, $canonicalContent);
+
+        return $disk->download($path, $name, [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** @return array{FilesystemAdapter, string, string} Private storage reference and display filename. */
+    public function authorizedFile(Request $request, EmailMailboxPlacement $placement, EmailAttachment $attachment,
+        MailboxAccess $mailboxAccess, MailboxAccessUseGuard $access, EmailCanonicalContentResolver $canonicalContent): array
+    {
         $placement->loadMissing('account');
         $account = $placement->account;
         $actor = $request->user();
@@ -84,12 +98,7 @@ final class StreamEmailMailboxAttachment
 
         abort_unless($path !== null, 404);
 
-        return $disk->download($path, $this->downloadFilename($attachment, $path), [
-            'Content-Type' => 'application/octet-stream',
-            'Cache-Control' => 'private, no-store, max-age=0',
-            'Pragma' => 'no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        return [$disk, $path, $this->downloadFilename($attachment, $path)];
     }
 
     private function safeStoredPath(FilesystemAdapter $disk, EmailAttachment $attachment): ?string

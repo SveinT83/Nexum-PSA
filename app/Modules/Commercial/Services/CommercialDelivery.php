@@ -64,7 +64,9 @@ class CommercialDelivery
             $payload = ['to' => $to, 'to_name' => $contract->client?->name, 'cc' => $cc, 'subject' => (string) $mailable->envelope()->subject, 'html' => $html, 'text' => BodyNormalizer::toText($html), 'binding' => $binding, 'token' => $token, 'document' => $document, 'type' => $type];
             $revision = $this->revision($contract);
 
-            return CommercialDeliveryAttempt::query()->create(['id' => (string) Str::uuid(), 'actor_id' => $actor->id, 'contract_id' => $contract->id, 'kind' => $kind, 'state' => 'preview', 'revision' => $revision, 'preview_hash' => hash('sha256', json_encode([$payload, $revision], JSON_THROW_ON_ERROR)), 'payload' => $payload, 'expires_at' => now()->addMinutes(15)]);
+            return CommercialDeliveryAttempt::query()->create(['id' => (string) Str::uuid(), 'actor_id' => $actor->id, 'contract_id' => $contract->id,
+                'client_id' => $contract->client_id, 'kind' => $kind, 'state' => 'preview', 'revision' => $revision,
+                'preview_hash' => hash('sha256', json_encode([$payload, $revision], JSON_THROW_ON_ERROR)), 'payload' => $payload, 'expires_at' => now()->addMinutes(15)]);
         });
     }
 
