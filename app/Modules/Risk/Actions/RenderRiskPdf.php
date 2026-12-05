@@ -7,33 +7,45 @@ use App\Models\Risk\RiskItem;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /** Shared browser/API PDF with the existing Risk template and summary. */
 final class RenderRiskPdf
 {
-    public function handle(RiskAssessment $risk): Response
+    private const DIRECT_HTML_LIMIT = 512 * 1024;
+
+    public function handle(RiskAssessment $risk, ?int $forClient = null): Response
     {
         // All report relationships are materialized in one repeatable-read snapshot.
-        $risk = \Illuminate\Support\Facades\DB::transaction(fn () => RiskAssessment::query()->with(['items.category', 'items.updates.creator', 'client', 'workContext', 'approver'])->findOrFail($risk->id));
+        $risk = DB::transaction(function () use ($risk, $forClient): RiskAssessment {
+            $query = RiskAssessment::query()->with(['items.category', 'items.updates.creator', 'client', 'workContext', 'approver']);
+            if ($forClient !== null) {
+                $query->forCustomer($forClient);
+            }
+
+            return $query->findOrFail($risk->id);
+        });
 
         $groupedItems = $risk->items
             ->groupBy(fn (RiskItem $item) => $item->category?->name ?? 'Uncategorized')
             ->sortKeys();
 
         $summary = $this->summaryFor($risk);
+        $html = view('risk::Tech.pdf', compact('risk', 'groupedItems', 'summary'))->render();
+        abort_if($forClient !== null && strlen($html) > self::DIRECT_HTML_LIMIT, 422, 'The assessment report exceeds the direct MCP render limit.');
 
         $options = new Options;
         $options->set('isHtml5ParserEnabled', true);
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', $forClient === null);
         $options->set('isFontSubsettingEnabled', true);
         $options->set('chroot', public_path());
 
         $dompdf = new Dompdf($options);
-        $dompdf->loadHtml(view('risk::Tech.pdf', compact('risk', 'groupedItems', 'summary'))->render());
+        $dompdf->loadHtml($html);
         $dompdf->setPaper('A4', 'portrait');
         $dompdf->render();
 
-        $filename = 'Risikoanalyse_'.str_replace(' ', '_', $risk->title).'_'.now()->format('Y-m-d').'.pdf';
+        $filename = 'Risikoanalyse_'.($forClient === null ? str_replace(' ', '_', $risk->title) : $risk->id).'_'.now()->format('Y-m-d').'.pdf';
 
         return response($dompdf->output(), 200)
             ->header('Content-Type', 'application/pdf')

@@ -26,6 +26,24 @@ class StoreIdempotentTicketCustomerReply
     public function handle(Ticket $ticket, array $data, ?User $actor): array
     {
         $this->authorize($actor);
+
+        return $this->store($ticket, $data, $actor);
+    }
+
+    /** @return array{message: TicketMessage, created: bool} */
+    public function handleForBoundAgent(Ticket $ticket, array $data, \Illuminate\Http\Request $request): array
+    {
+        $principal = app(\App\Modules\Integration\Support\AgentAccessIdentity::class)->require($request);
+        $actor = $request->user();
+        abort_unless($principal->kind === 'agent' && $actor->checkPermissionTo('ticket.reply_customer', 'web')
+            && \App\Modules\Integration\Support\AgentAccessIdentity::allows($principal, 'nexum.tickets.reply', $ticket->client_id, $ticket->id), 403);
+
+        return $this->store($ticket, $data, $actor, $request);
+    }
+
+    /** @return array{message: TicketMessage, created: bool} */
+    private function store(Ticket $ticket, array $data, User $actor, ?\Illuminate\Http\Request $boundReply = null): array
+    {
         app(\App\Modules\Ticket\Services\TicketMutationScopeGuard::class)->assert($ticket);
 
         $key = (string) $data['idempotency_key'];
@@ -66,7 +84,7 @@ class StoreIdempotentTicketCustomerReply
         ]);
 
         try {
-            $message = $this->addTicketMessage->handle($ticket, $messageData, $actor);
+            $message = $this->addTicketMessage->handle($ticket, $messageData, $actor, $boundReply);
         } catch (QueryException $exception) {
             $winner = $this->findExisting($ticket, $key);
 

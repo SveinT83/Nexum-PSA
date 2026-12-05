@@ -6,15 +6,16 @@ use App\Models\Core\User;
 use App\Models\Knowledge\DocumentationRequest;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Models\TicketEvent;
+use App\Modules\Ticket\Services\TicketWorkflowRuntime;
 use App\Modules\Ticket\Support\TicketAction;
 use Illuminate\Support\Facades\DB;
 
 /** Documentation owns review/publication; Ticket creates an atomic workflow-linked follow-up request. */
 class RequestTicketDocumentation
 {
-    public function handle(Ticket $ticket, ?User $actor, ?string $reason, ?string $requestKey = null): DocumentationRequest
+    public function handle(Ticket $ticket, ?User $actor, ?string $reason, ?string $requestKey = null, bool $localOnly = false): DocumentationRequest
     {
-        return DB::transaction(function () use ($ticket, $actor, $reason, $requestKey) {
+        return DB::transaction(function () use ($ticket, $actor, $reason, $requestKey, $localOnly) {
             if ($requestKey !== null) {
                 User::query()->lockForUpdate()->findOrFail($actor->id);
             }
@@ -29,13 +30,21 @@ class RequestTicketDocumentation
                     return DocumentationRequest::query()->where('ticket_id', $ticket->id)->where('request_event_id', $previous->id)->firstOrFail();
                 }
             }
-            $metadata = ['ticket_key' => $ticket->ticket_key, 'category_id' => $ticket->category_id, 'client_id' => $ticket->client_id, 'source' => $requestKey === null ? 'ticket_show' : 'ticket_api'];
+            $source = $localOnly ? 'agent_access' : ($requestKey === null ? 'ticket_show' : 'ticket_api');
+            $metadata = ['ticket_key' => $ticket->ticket_key, 'category_id' => $ticket->category_id, 'client_id' => $ticket->client_id, 'source' => $source];
             if ($key !== null) {
                 $metadata += ['api_request_key_hash' => $key, 'request_fingerprint' => $fingerprint];
             }
             $event = TicketEvent::create(['ticket_id' => $ticket->id, 'actor_id' => $actor?->id, 'type' => 'documentation_requested', 'message' => $reason ?? 'Documentation follow-up requested from ticket.', 'metadata' => $metadata]);
             $request = DocumentationRequest::create(['ticket_id' => $ticket->id, 'request_event_id' => $event->id, 'requested_by' => $actor?->id, 'status' => DocumentationRequest::STATUS_OPEN, 'reason' => $reason]);
-            app(ApplyTicketWorkflowActionTrigger::class)->handle($ticket->refresh(), TicketAction::REQUEST_KNOWLEDGE_UPDATE, $actor);
+            $ticket->refresh();
+            if ($localOnly) {
+                // Recheck after creation because the request itself can satisfy workflow facts.
+                $transitions = app(TicketWorkflowRuntime::class)->transitionsForAction($ticket, TicketAction::REQUEST_KNOWLEDGE_UPDATE);
+                abort_if($transitions->isNotEmpty(), 409, 'This documentation request can start an automatic workflow transition.');
+            } else {
+                app(ApplyTicketWorkflowActionTrigger::class)->handle($ticket, TicketAction::REQUEST_KNOWLEDGE_UPDATE, $actor);
+            }
 
             return $request;
         }, 3);

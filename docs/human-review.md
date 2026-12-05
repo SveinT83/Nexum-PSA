@@ -36,6 +36,23 @@ Production evidence: VM169 serves release 20261202-new-ticket-bd420741. A real b
 
 The first activation automatically rolled back after a serialized route cache failed its health check. Laravel regenerated the cache, and all 2,253 routes matched the previous definitions after normalizing framework-generated names. Rollback on VM169: `/root/nexum-pr421-20261202/switch.sh rollback`. The release manifest and verification record are stored next to that script.
 
+## HR-2026-12-01-AGENTKONTORET-DIRECT — Customer-scoped direct MCP access
+
+- [ ] On a synthetic sale, compare the quote version, customer preview, acceptance and conversion data with the Sales API. Prepare and edit a draft with its current revision, check the original receipt and verify rejection for another opportunity.
+- [ ] With a test employee and a shared mailbox, mix messages from two tickets in one conversation. Check the visible message IDs, revoke mailbox membership and repeat. Verify that a machine identity cannot list or execute these employee Mail tools.
+- [ ] Verify contract pricing, timebank and licence status for two customers with different grants. For a relationship escalation use an isolated recipient, verify both target grants and reconcile a lost response before retrying.
+
+- [ ] Using a synthetic agent on a granted task and ticket, read task defaults and form options, confirm the task capability view changes after grant removal, and verify the narrow ticket context, rate choices, workflow records and transfer denials. Compare native read-back and confirm no protected notes, evidence sources or earlier customer history are returned.
+- [ ] In a synthetic mailbox, verify ticket thread links, mailbox revocation and suppression after ticket transfer. Verify the legacy Mail client with its existing personal access.
+- [ ] On controlled data, verify that private and other-customer tasks are absent from both dependency and child pages. With a ticket supervisor, preview the rule-selected technician, apply once, reconcile the receipt and check native ownership and the recorded actor.
+
+Draft Dev review candidate in [PSA #418](https://github.com/SveinT83/Nexum-PSA/pull/418) and [adapter #4](https://github.com/SveinT83/Nexum-PSA-MPC/pull/4). Isolated tests used synthetic identities and customers. The [feature record](feature-slices/2026-12-01-agentkontoret-access.md) describes the native contract and the [operations runbook](https://github.com/SveinT83/Nexum-PSA-MPC/blob/feat/agentkontoret-direct/docs/AGENTKONTORET.md) covers the adapter.
+
+- [ ] Integration and UserManagement reconcile the canonical Dev changes and exercise the safeguarded identity and credential lifecycle in #417 on approved test accounts.
+- [ ] A named employee connects from ChatGPT using personal SSO and MFA. Verify a permitted customer read, a denied customer read and the matching PSA actor. Verify existing personal connections after the change.
+- [ ] Following TRN-4 attestation and TRN-3 assignment, run a scoped PaperClip task with the installed runner and a distinct machine identity. Check one native record after retry, task correlation and denial after revocation.
+- [ ] Operations checks public discovery, monitoring, alerts, rollback and restore on the approved deployment target. Module owners record outstanding coverage in #419.
+
 ## HR-2026-11-26-COMMERCIAL-MCP - Employee Commercial catalogue connection
 
 Status: In Review. Svein Tore accepted the Dev delivery and explicitly approved Main and production on 26 November. Individual employee connection checks remain open. No database migration. Related: [RFC](rfc/2026-11-26-commercial-dev-mcp.md) and [ADR](adr/2026-11-26-commercial-dev-mcp.md).
