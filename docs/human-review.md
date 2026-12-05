@@ -1,5 +1,15 @@
 # Human Review Register
 
+## HR-2026-12-05-PSA-COMPOSER-MAINTENANCE — Compatible dependency refresh
+
+**Status:** Pending human verification. This separate Dev candidate follows the security release in #424. The package constraints, supported PHP floor and personal authentication model remain unchanged. The release owner tracks operator acceptance here before promotion.
+
+The lock was solved independently with PHP 8.2.36 and against the declared PHP 8.2.0 floor. Both resolved the same package versions and source revisions. The candidate updates 78 packages, installs two transitive dependencies and removes one. It updates 16 direct packages. Fortify stays on the Google2FA 8-compatible line. Swagger stays on the 6.x line. Spatie Backup and Pint remain PHP 8.2-compatible, and ZipStream stays at 3.1.2. A full solve on PHP 8.3 without these boundaries would include transitive major changes and would raise the runtime floor.
+
+**Manual checks:** Verify an employee login with the existing second factor, stateful authorization, logout and revocation. Verify restore from an approved backup, Excel/PDF output, the API documentation viewer and representative API contracts with controlled data. Check the operational health display, existing queue and realtime service. Record reviewer, release and results before marking this entry Reviewed.
+
+**Recovery:** Retain the preceding release, vendor and release-local caches. Verify the shared production contract and any release overlays before an authorized future promotion. The dedicated #426 security promotion follows its existing review and rollback procedure.
+
 ## HR-2026-12-03-PSA-COMPOSER-420 — Shared PHP dependency update
 
 **Status:** Pending human verification. Svein approved preparing the dedicated Dev PR and running the complete regression on 3 December 2026. The change owner tracks evidence in [PSA #420](https://github.com/SveinT83/Nexum-PSA/issues/420).
