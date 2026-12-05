@@ -307,6 +307,7 @@ class CommercialApiParityTest extends TestCase
         $preview = $this->postJson($base.'/communication-preview', ['kind' => 'contract'], $this->headers($c, 'comm-preview-001'))->assertCreated();
         $this->assertSame('draft', $c->fresh()->approval_status);
         $p = ['preview_id' => $preview->json('data.id'), 'preview_hash' => $preview->json('data.preview_hash')];
+        $this->assertDatabaseHas('commercial_delivery_attempts', ['id' => $p['preview_id'], 'contract_id' => $c->id, 'client_id' => $c->client_id]);
         $h = $this->headers($c, 'comm-submit-001');
         $this->postJson($base.'/send-contract', $p, $h)->assertAccepted()->assertJsonPath('data.state', 'no_recipient')->assertJsonPath('data.inbox_delivery_confirmed', false);
         $this->postJson($base.'/send-contract', $p, $h)->assertAccepted()->assertJsonPath('replayed', true);

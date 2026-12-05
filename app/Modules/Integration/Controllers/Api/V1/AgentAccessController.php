@@ -59,6 +59,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use stdClass;
@@ -73,7 +74,7 @@ final class AgentAccessController extends Controller
                 foreach (['mcp_principals', 'mcp_tool_grants', 'mcp_access_requests', 'mcp_operation_receipts'] as $table) {
                     DB::table($table)->select('id')->limit(1)->exists();
                 }
-                $ready = true;
+                $ready = Schema::hasColumn('commercial_delivery_attempts', 'client_id');
             } catch (\Illuminate\Database\QueryException) {
                 $ready = false;
             }
