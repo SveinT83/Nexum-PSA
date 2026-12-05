@@ -11,6 +11,7 @@ use App\Models\Tech\Work\Assets\Asset;
 use App\Modules\Commercial\Models\TimeRate;
 use App\Modules\Documentation\Models\Vendor;
 use App\Modules\Sales\Models\SalesQuoteConversionPlan;
+use App\Modules\Sales\Support\TicketQuotePdfEvidence;
 use App\Modules\Storage\Models\Item as StorageItem;
 use App\Modules\Storage\Models\Warehouse as StorageWarehouse;
 use App\Modules\Ticket\Actions\EnsureTicketDefaults;
@@ -1583,6 +1584,11 @@ class TicketWorkflowV3Test extends TestCase
         $sentVersion = \App\Modules\Sales\Models\SalesQuoteVersion::query()->findOrFail($versionId);
         Storage::disk('local')->assertExists($sentVersion->pdf_snapshot_path);
         $this->assertNotNull($sentVersion->pdf_snapshot_sha256);
+        $sentEvent = $ticket->events()->where('type', 'sales_quote_sent')->sole();
+        $this->assertSame($client->id, $sentEvent->after[TicketQuotePdfEvidence::ARCHIVE_CUSTOMER]);
+        $this->assertSame($sentVersion->pdf_snapshot_sha256, hash('sha256', Storage::disk('local')->get($sentVersion->pdf_snapshot_path)));
+        $this->postJson(route('api.v1.tickets.sales-quote.send', $ticket), ['reply_contact_id' => $contact->id])->assertUnprocessable();
+        $this->assertSame($sentEvent->id, $ticket->events()->where('type', 'sales_quote_sent')->sole()->id);
         $this->assertDatabaseHas('ticket_attachments', [
             'ticket_id' => $ticket->id,
             'source' => 'sales_quote_snapshot',

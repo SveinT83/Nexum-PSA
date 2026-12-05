@@ -9,6 +9,7 @@ use App\Modules\Sales\Actions\StoreSalesOpportunity;
 use App\Modules\Sales\Models\SalesActivity;
 use App\Modules\Sales\Models\SalesQuoteLine;
 use App\Modules\Sales\Models\SalesQuoteVersion;
+use App\Modules\Sales\Support\TicketQuotePdfEvidence;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Models\TicketEvent;
 use App\Modules\Ticket\Models\TicketSalesContext;
@@ -41,7 +42,8 @@ class EnsureTicketSalesQuote
         }
 
         $version = DB::transaction(function () use ($ticket, $actor): SalesQuoteVersion {
-            $context = TicketSalesContext::query()->with('opportunity.currentQuoteVersion')->where('ticket_id', $ticket->id)->first();
+            $ticket = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
+            $context = TicketSalesContext::query()->where('ticket_id', $ticket->id)->first();
 
             if (! $context) {
                 $opportunity = $this->storeOpportunity->handle([
@@ -66,7 +68,7 @@ class EnsureTicketSalesQuote
                     'created_by' => $actor->id,
                 ]);
             } else {
-                $opportunity = $context->opportunity;
+                $opportunity = $context->opportunity()->lockForUpdate()->firstOrFail();
             }
 
             $currentQuoteVersion = $opportunity->currentQuoteVersion;
@@ -76,6 +78,7 @@ class EnsureTicketSalesQuote
                     : 'revision',
                 'reason' => 'Ticket planned scope changed.',
             ]);
+            TicketQuotePdfEvidence::recordDraft($ticket, $opportunity, $version, $currentQuoteVersion);
             $existingPlannedIds = $version->lines()->get()
                 ->map(fn ($line) => (int) data_get($line->snapshot, 'ticket_planned_line_id'))
                 ->filter()->all();

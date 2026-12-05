@@ -5,10 +5,23 @@ namespace App\Modules\Contact\Queries;
 use App\Models\Clients\Client;
 use App\Models\Clients\ClientSite;
 use App\Modules\Contact\Models\Contact;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 class ContactsForClient
 {
+    public function query(Client $client): Builder
+    {
+        return Contact::query()->whereHas('relations', function (Builder $relations) use ($client): void {
+            $relations->where(function (Builder $owner) use ($client): void {
+                $owner->where('related_type', $client->getMorphClass())->where('related_id', $client->id);
+            })->orWhere(function (Builder $owner) use ($client): void {
+                $owner->where('related_type', (new ClientSite)->getMorphClass())
+                    ->whereIn('related_id', $client->sites()->select('id'));
+            });
+        });
+    }
+
     /**
      * Return the canonical Contact records related to one Client.
      *
@@ -19,30 +32,14 @@ class ContactsForClient
     {
         $clientType = $client->getMorphClass();
         $siteType = (new ClientSite)->getMorphClass();
-        $siteIds = $client->sites()->pluck('id');
 
-        return Contact::query()
+        return $this->query($client)
             ->with([
                 'emails',
                 'phones',
                 'relations.related',
                 'clientUsers.site',
             ])
-            ->where(function ($query) use ($client, $clientType, $siteIds, $siteType): void {
-                $query->whereHas('relations', function ($relations) use ($client, $clientType): void {
-                    $relations
-                        ->where('related_type', $clientType)
-                        ->where('related_id', $client->id);
-                });
-
-                if ($siteIds->isNotEmpty()) {
-                    $query->orWhereHas('relations', function ($relations) use ($siteIds, $siteType): void {
-                        $relations
-                            ->where('related_type', $siteType)
-                            ->whereIn('related_id', $siteIds);
-                    });
-                }
-            })
             ->orderBy('display_name')
             ->get()
             ->each(function (Contact $contact) use ($client, $clientType, $siteType): void {

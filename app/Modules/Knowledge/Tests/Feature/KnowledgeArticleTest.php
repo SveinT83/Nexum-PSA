@@ -663,10 +663,12 @@ class KnowledgeArticleTest extends TestCase
     public function repository_documentation_sync_updates_knowledge_and_can_queue_book_stack_push(): void
     {
         Queue::fake();
+        $sourceArticles = collect(\Illuminate\Support\Facades\File::allFiles(app_path('Modules/System/Docs/knowledge')))
+            ->filter(fn (\SplFileInfo $file): bool => $file->getExtension() === 'md')->count();
 
         $this->artisan('knowledge:sync-docs', ['--module' => ['System'], '--push' => true])
             ->expectsOutput('chapters: 1')
-            ->expectsOutput('articles: 5')
+            ->expectsOutput('articles: '.$sourceArticles)
             ->assertSuccessful();
 
         $article = Article::where('source_system', 'nexum')

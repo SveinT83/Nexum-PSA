@@ -3048,6 +3048,7 @@ class TicketModuleTest extends TestCase
     #[Test]
     public function technician_can_assign_unassigned_ticket_to_client_and_contact_from_edit_form(): void
     {
+        $this->tech->givePermissionTo('client.view');
         $client = Client::factory()->create(['name' => 'Reassign Client']);
         $site = ClientSite::factory()->create([
             'client_id' => $client->id,
@@ -3112,12 +3113,12 @@ class TicketModuleTest extends TestCase
         $this->assertSame($contact->id, $ticket->contact_id);
         $this->assertDatabaseHas('ticket_events', [
             'ticket_id' => $ticket->id,
-            'type' => 'fields_updated',
+            'type' => 'client_transferred',
         ]);
     }
 
     #[Test]
-    public function changing_ticket_client_ignores_stale_site_and_asset_from_previous_client(): void
+    public function changing_ticket_client_requires_client_access_and_clears_stale_children_from_the_form(): void
     {
         $oldClient = Client::factory()->create(['name' => 'Old Ticket Client']);
         $oldSite = ClientSite::factory()->create([
@@ -3148,18 +3149,21 @@ class TicketModuleTest extends TestCase
             'subject' => 'Ticket with stale client context',
         ]);
 
-        $this->actingAs($this->tech)
-            ->patch(route('tech.tickets.update', $ticket), [
-                'subject' => 'Ticket with new client context',
-                'description' => null,
-                'queue_id' => $ticket->queue_id,
-                'status_id' => $ticket->status_id,
-                'priority_id' => $ticket->priority_id,
-                'client_id' => $newClient->id,
-                'site_id' => $oldSite->id,
-                'asset_id' => $oldAsset->id,
-                'owner_id' => $this->tech->id,
-            ])
+        $transfer = [
+            'subject' => 'Ticket with new client context',
+            'description' => null,
+            'queue_id' => $ticket->queue_id,
+            'status_id' => $ticket->status_id,
+            'priority_id' => $ticket->priority_id,
+            'client_id' => $newClient->id,
+            'site_id' => $oldSite->id,
+            'asset_id' => $oldAsset->id,
+            'owner_id' => $this->tech->id,
+        ];
+        $this->actingAs($this->tech)->patch(route('tech.tickets.update', $ticket), $transfer)->assertForbidden();
+        $this->assertSame($oldClient->id, $ticket->fresh()->client_id);
+        $this->tech->givePermissionTo('client.view');
+        $this->actingAs($this->tech)->patch(route('tech.tickets.update', $ticket), $transfer)
             ->assertRedirect(route('tech.tickets.show', $ticket));
 
         $ticket->refresh();

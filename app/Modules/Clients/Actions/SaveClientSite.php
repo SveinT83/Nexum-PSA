@@ -9,6 +9,29 @@ use Illuminate\Support\Facades\DB;
 /** Shared local Site persistence and same-parent default transition under a parent lock. */
 class SaveClientSite
 {
+    public static function rules(Client $client, ?ClientSite $site = null): array
+    {
+        return [
+            'create_in_rmm' => [$site ? 'prohibited' : 'sometimes', 'boolean'],
+            'name' => [
+                $site ? 'sometimes' : 'required',
+                'string',
+                'max:255',
+                \Illuminate\Validation\Rule::unique('client_sites', 'name')
+                    ->where('client_id', $client->id)
+                    ->ignore($site?->id),
+            ],
+            'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'co_address' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'zip' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'city' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'county' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'country' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'is_default' => ['sometimes', 'boolean'],
+            'custom_fields' => ['sometimes', 'array'],
+        ];
+    }
+
     public function handle(Client $client, array $data, ?ClientSite $site = null): ClientSite
     {
         return DB::transaction(function () use ($client, $data, $site) {

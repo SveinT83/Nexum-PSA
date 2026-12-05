@@ -1,0 +1,39 @@
+# Native Agent Access release on VM169
+
+The current production installation is `portal.tronderdata.no`. On 5 December 2026 the active release was `20261202-new-ticket-bd420741`. A read through the pinned VM169 operator connection found exactly one internal default WorkContext with no customer, ID 1. The native MCP organization UUID is a newly reserved installation namespace in the [binding script](../../scripts/stage-agent-access-binding.py). The database stores it on individually issued MCP principals. Existing customer IDs and external platform identifiers have separate meanings. The environment is `production`.
+
+## Prepare an inactive release
+
+1. Use the ordinary Dev-first, independently reviewed Main release process. Start from the verified active production installation and apply the approved release delta. Preserve production-only application files, the current environment, permissions, shared storage and existing personal connections. Record the old pointer, new pointer and approved Git revisions in the protected change record.
+2. Take and verify the usual protected database and release backups. Keep the backup on the host or in the approved backup system. The release adds `mcp_principals`, `mcp_tool_grants`, `mcp_access_requests` and `mcp_operation_receipts`. Verify the named migration is pending before executing it through the normal release mechanism. The migration starts with empty tables.
+3. From the checked-out release tools, run the following on VM169 through the existing pinned deployment connection. Set `release_stage` to the absolute inactive release directory. The binding script verifies the selected database matches the active application and rechecks the target installation and WorkContext. It writes only the release-local environment file. Its root-private backup and reservation receipt are under `/var/backups/nexumpsa/native-mcp-20261205`. Run the customary PHP-owner cache build and read effective values back.
+
+```sh
+python3 scripts/stage-agent-access-binding.py
+python3 scripts/stage-agent-access-binding.py --stage "$release_stage"
+(cd "$release_stage" && php8.3 artisan config:cache --no-interaction)
+python3 scripts/stage-agent-access-binding.py --verify "$release_stage"
+```
+
+4. Prepare the public OpenAPI descriptor outside served storage. The deployed hosting intake has optional quote-signature headers, a hosting-status operation and its own schemas. The active descriptor resides in shared storage across releases. Use a protected copy of the descriptor read from the live host. Extract the candidate descriptor from the approved Git commit using `git show` in a reviewed source checkout. The preparation command adds only the seven reviewed native operations, eight schemas and the Agent Access tag. It checks shared security-scheme compatibility and rejects conflicting names. [Intake release record](https://github.com/SveinT83/Nexum-PSA/issues/425)
+
+```sh
+umask 077
+cp --preserve=all "$served_descriptor" "$change_dir/api-before.json"
+git show "$native_commit:storage/api-docs/api-docs.json" > "$change_dir/api-native.json"
+python3 scripts/prepare-agent-access-openapi.py \
+    --installed "$change_dir/api-before.json" \
+    --candidate "$change_dir/api-native.json" \
+    --output "$change_dir/api-after.json"
+sha256sum "$change_dir/api-before.json" "$change_dir/api-after.json"
+```
+
+5. Immediately before activation compare the live descriptor to the before-copy. A changed hash requires repeating preparation with the new baseline. Use the existing release activation to switch the application pointer, install the prepared descriptor by same-filesystem atomic rename with the original mode and ownership, reload PHP-FPM and run the normal health checks. Keep the change record and both descriptors in protected storage. Keep the original application release available.
+
+## Verify and recover
+
+Read the published descriptor over validated HTTPS. Compare it to the prepared descriptor, including the existing public hosting-status operation and the optional quote-signature headers on submission. Read `GET /api/v1/agent-access/readiness` and require `{"ready":true}`. Verify an unauthenticated catalogue request is denied. Establish separate evidence for a permitted and denied operation using each approved client identity and an audited synthetic business action. [Human review register](../human-review.md)
+
+For rollback, check the active pointer and published descriptor still match this change. Use the previous application pointer and restore the exact backed-up descriptor by atomic rename. Reload PHP-FPM and verify the original public routes, descriptor and personal access. Preserve the four additive tables, especially receipts and audit records for writes that may have completed before a disconnect. A database restore is a separate data-recovery operation and may require reconciliation of newer business writes.
+
+Protected provisioning and rotation are tracked in [PSA #417](https://github.com/SveinT83/Nexum-PSA/issues/417). Installing this release creates no machine identity, native token, customer grant or PaperClip assignment. Synthetic release-tool tests run with `python3 scripts/test-agent-access-release.py` on Linux.

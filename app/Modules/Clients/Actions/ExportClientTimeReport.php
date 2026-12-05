@@ -10,8 +10,13 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 /** Both exports consume exactly the same authorized report as the browser. */
 class ExportClientTimeReport
 {
+    public function __construct(private readonly ?int $maxRows = null) {}
+
     public function download(array $report, string $format)
     {
+        if ($this->maxRows !== null && $report['objects']->count() + $report['entries']->count() + $report['corrections']->count() > $this->maxRows) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['date_from' => 'Select a shorter report period or use the paged report tools.']);
+        }
         $name = 'client-'.$report['client']->id.'-time-'.($report['from'] ?? 'all').'-'.($report['to'] ?? 'all');
         if ($format === 'pdf') {
             $pdf = new Dompdf(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans']);

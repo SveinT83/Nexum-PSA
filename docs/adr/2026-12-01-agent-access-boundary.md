@@ -1,0 +1,5 @@
+# PSA authorization for the direct Nexum MCP resource
+
+Decision for the 1 December 2026 integration assignment. Integration hosts named business contracts and the PSA authorization boundary. UserManagement owns persistent identity and native credentials. A unique Sanctum token and its authenticated native user must match the bound principal. An external bearer or unverified agent name cannot select a native user. Every installation has explicit organization and environment values. Grants bind individual tools to a principal and customer.
+
+Use native domain actions and work-context checks. Persist receipts in the mutation transaction and serialize conflicting requests using the registered principal and affected rows. Use independent requester, approver and provisioning authority with an immutable assignment snapshot. Keep the endpoint and domain API independent of PaperClip. See the [implementation record](../feature-slices/2026-12-01-agentkontoret-access.md) for the verification and outstanding controls.
