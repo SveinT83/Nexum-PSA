@@ -86,14 +86,30 @@ final class AgentNativeOrganizationTools
             $evidence = null;
             if (AgentNativeReportDiscoveryPolicy::applies($op)) {
                 $evidence = 'Original ReportRegistry index and detail responses are compared with both named organization tools under the same actor and current permissions.';
+            } elseif ($op['method'] === 'GET' && in_array($op['routeName'], ['api.v1.data-exchange.sources.index', 'api.v1.data-exchange.sources.show'], true)) {
+                $evidence = 'AgentNativeDataExchangeCatalogTest compares each complete native response using the same employee credential, visible source permissions and exact organization grant.';
+            } elseif (self::isTicketContext($op)) {
+                $evidence = 'AgentNativeTicketDiscoveryTest checks full native Ticket form context with all catalog links on the PSA origin and the same employee token.';
             } elseif (preg_match('/^api\.v1\.taxonomy\.(categories|tags)\.(index:GET|show:GET|store:POST|update:PUT|update:PATCH|destroy:DELETE)$/D', $op['routeName'].':'.$op['method'])) {
                 $evidence = 'NativeReferenceActorTest compares all twelve named Taxonomy tools with their original HTTP status and full JSON resources, including filtered pagination and committed deletion.';
             }
             return ['method' => $op['method'], 'path' => $op['path'], 'parity' => [
                 'status' => $evidence === null ? 'partial' : 'verified',
-                'evidence' => $evidence ?? 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.',
+                'evidence' => $evidence ?? (self::isTicketCapabilities($op)
+                    ? 'Preserves the native employee and token eligibility flags for each operation. Static conditional_authorization text is filtered from the direct result.'
+                    : 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.'),
             ]];
         }, self::operations());
+    }
+
+    public static function isTicketContext(array $op): bool
+    {
+        return $op['method'] === 'GET' && $op['routeName'] === 'api.v1.tickets.context' && $op['path'] === '/api/v1/tickets/context';
+    }
+
+    private static function isTicketCapabilities(array $op): bool
+    {
+        return $op['method'] === 'GET' && $op['routeName'] === 'api.v1.tickets.capabilities' && $op['path'] === '/api/v1/tickets/capabilities';
     }
 
     public static function dispatch(Request $outer, string $name): JsonResponse
@@ -207,7 +223,16 @@ final class AgentNativeOrganizationTools
             $shape = ['fields' => ['message' => true, 'code' => true, 'errors' => ['values' => ['list' => true]]]];
         }
         // An unlisted successful status may still have committed. Keep its receipt and status.
-        $result['body'] = self::project($result['body'], $shape ?? ['fields' => []]);
+        $body = self::project($result['body'], $shape ?? ['fields' => []]);
+        if ($status === 200 && self::isTicketCapabilities($op)
+            && ($shape['fields']['data']['fields']['operations']['list']['fields']['token_authorized']['scalar'] ?? null) === true) {
+            foreach ($result['body']['data']['operations'] ?? [] as $index => $row) {
+                if (is_int($index) && is_array($body['data']['operations'][$index] ?? null) && is_bool($row['token_authorized'] ?? null)) {
+                    $body['data']['operations'][$index]['token_authorized'] = $row['token_authorized'];
+                }
+            }
+        }
+        $result['body'] = $body;
 
         return $result;
     }

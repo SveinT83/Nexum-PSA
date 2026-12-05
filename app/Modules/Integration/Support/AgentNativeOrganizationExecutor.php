@@ -322,6 +322,16 @@ final class AgentNativeOrganizationExecutor
             return ['status' => $status >= 400 ? $status : 502, 'headers' => [], 'body' => ['message' => 'The native API returned an unavailable response.']];
         }
 
+        if ($status === 200 && AgentNativeOrganizationTools::isTicketContext($operation)) {
+            $links = $body['data']['catalogs'] ?? null;
+            $catalogs = \App\Modules\Ticket\Queries\TicketApiReferenceQuery::CATALOGS;
+            $expected = array_combine($catalogs, array_map(static fn (string $catalog): string =>
+                $outer->getSchemeAndHttpHost().'/api/v1/tickets/context/'.$catalog, $catalogs));
+            if ($links !== $expected) {
+                return ['status' => 502, 'headers' => [], 'body' => ['message' => 'The native Ticket catalog URLs are unavailable.']];
+            }
+        }
+
         if ($status === 422 && AgentNativeOrganizationTools::isBookStackCommand($operation) && is_array($body['data'] ?? null)) {
             return ['status' => $status, 'headers' => $headers, 'body' => Arr::only($body, ['data'])];
         }

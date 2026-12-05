@@ -40,6 +40,7 @@ foreach ($app->make('router')->getRoutes() as $route) {
     }
 }
 $routes = array_merge($routes, (require __DIR__.'/native-organization-company-routes.php')($app->make('router')->getRoutes()));
+$routes = array_merge($routes, (require __DIR__.'/native-organization-ticket-discovery-routes.php')($app->make('router')->getRoutes()));
 $stockRoutes = require __DIR__.'/native-organization-stock-routes.php';
 $routes = array_merge($routes, $stockRoutes($app->make('router')->getRoutes()));
 $referenceRoutes = require __DIR__.'/native-organization-reference-routes.php';
@@ -48,5 +49,6 @@ $workflowRoutes = require __DIR__.'/native-organization-workflow-routes.php';
 $routes = array_merge($routes, $workflowRoutes($app->make('router')->getRoutes()));
 $routes = array_merge($routes, (require __DIR__.'/native-organization-business-settings.php')($app->make('router')->getRoutes()));
 $routes = array_merge($routes, (require __DIR__.'/native-organization-bookstack-routes.php')($app->make('router')->getRoutes()));
+$routes = array_merge($routes, (require __DIR__.'/native-organization-data-exchange-routes.php')($app->make('router')->getRoutes()));
 usort($routes, fn ($a, $b) => [$a['path'], $a['method']] <=> [$b['path'], $b['method']]);
 echo json_encode($routes, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL;

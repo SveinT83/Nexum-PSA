@@ -13956,6 +13956,213 @@
       "additionalProperties": false
     }
   },
+  "nexum.org.data_exchange.sources.index.get": {
+    "method": "GET",
+    "path": "/api/v1/data-exchange/sources",
+    "routeName": "api.v1.data-exchange.sources.index",
+    "action": "App\\Modules\\DataExchange\\Controllers\\Api\\V1\\DataExchangeController@sources",
+    "permission": "data_exchange.view",
+    "nativeAbilities": [
+      "data_exchange.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "dataExchangeFull2",
+    "description": "GET DataExchange sources",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "key": {
+                  "scalar": true
+                },
+                "label": {
+                  "scalar": true
+                },
+                "module": {
+                  "scalar": true
+                },
+                "supports_export": {
+                  "scalar": true
+                },
+                "supports_import": {
+                  "scalar": true
+                },
+                "fields": {
+                  "list": {
+                    "fields": {
+                      "key": {
+                        "scalar": true
+                      },
+                      "label": {
+                        "scalar": true
+                      },
+                      "type": {
+                        "scalar": true
+                      },
+                      "exportable": {
+                        "scalar": true
+                      },
+                      "importable": {
+                        "scalar": true
+                      },
+                      "relation": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                },
+                "filters": {
+                  "list": {
+                    "scalar": true
+                  }
+                },
+                "relations": {
+                  "list": {
+                    "fields": {
+                      "key": {
+                        "scalar": true
+                      },
+                      "label": {
+                        "scalar": true
+                      },
+                      "cardinality": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.data_exchange.sources.show.get": {
+    "method": "GET",
+    "path": "/api/v1/data-exchange/sources/{sourceKey}",
+    "routeName": "api.v1.data-exchange.sources.show",
+    "action": "App\\Modules\\DataExchange\\Controllers\\Api\\V1\\DataExchangeController@source",
+    "permission": "data_exchange.view",
+    "nativeAbilities": [
+      "data_exchange.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "dataExchangeFull3",
+    "description": "GET DataExchange sources/{sourceKey}",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "sourceKey",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "key": {
+                "scalar": true
+              },
+              "label": {
+                "scalar": true
+              },
+              "module": {
+                "scalar": true
+              },
+              "supports_export": {
+                "scalar": true
+              },
+              "supports_import": {
+                "scalar": true
+              },
+              "fields": {
+                "list": {
+                  "fields": {
+                    "key": {
+                      "scalar": true
+                    },
+                    "label": {
+                      "scalar": true
+                    },
+                    "type": {
+                      "scalar": true
+                    },
+                    "exportable": {
+                      "scalar": true
+                    },
+                    "importable": {
+                      "scalar": true
+                    },
+                    "relation": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "filters": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "relations": {
+                "list": {
+                  "fields": {
+                    "key": {
+                      "scalar": true
+                    },
+                    "label": {
+                      "scalar": true
+                    },
+                    "cardinality": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "sourceKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sourceKey"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
   "nexum.org.economy.settings.show.get": {
     "routeName": "api.v1.economy.settings.show",
     "method": "GET",
@@ -23949,6 +24156,170 @@
       "required": [
         "path"
       ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.task_settings.history.get": {
+    "method": "GET",
+    "path": "/api/v1/task-settings/history",
+    "routeName": "api.v1.task-settings.history",
+    "action": "App\\Modules\\Task\\Controllers\\Api\\V1\\TaskSettingsApiController@history",
+    "permission": "task.manage_settings",
+    "nativeAbilities": [
+      "tasks.settings.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "taskTaskSettingsApiControllerhistory",
+    "description": "Return content-free receipts from the same persisted journal used by browser configuration.",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "per_page",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "id": {
+                  "scalar": true
+                },
+                "event": {
+                  "scalar": true
+                },
+                "causer_id": {
+                  "scalar": true
+                },
+                "subject_type": {
+                  "scalar": true
+                },
+                "subject_id": {
+                  "scalar": true
+                },
+                "created_at": {
+                  "scalar": true
+                },
+                "properties": {
+                  "fields": {
+                    "domain": {
+                      "scalar": true
+                    },
+                    "changed_fields": {
+                      "list": {
+                        "scalar": true
+                      }
+                    },
+                    "before_fingerprint": {
+                      "scalar": true
+                    },
+                    "after_fingerprint": {
+                      "scalar": true
+                    },
+                    "context": {
+                      "fields": {
+                        "template_group_id": {
+                          "scalar": true
+                        },
+                        "schedule_id": {
+                          "scalar": true
+                        },
+                        "profile_user_id": {
+                          "scalar": true
+                        },
+                        "idempotency_key_hash": {
+                          "scalar": true
+                        },
+                        "request_fingerprint": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              },
+              "from": {
+                "scalar": true
+              },
+              "to": {
+                "scalar": true
+              },
+              "path": {
+                "scalar": true
+              },
+              "links": {
+                "list": {
+                  "fields": {}
+                }
+              }
+            }
+          },
+          "links": {
+            "fields": {
+              "first": {
+                "scalar": true
+              },
+              "last": {
+                "scalar": true
+              },
+              "prev": {
+                "scalar": true
+              },
+              "next": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
       "additionalProperties": false
     }
   },
@@ -35857,6 +36228,177 @@
         "headers",
         "idempotency_key"
       ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.tickets.capabilities.get": {
+    "method": "GET",
+    "path": "/api/v1/tickets/capabilities",
+    "routeName": "api.v1.tickets.capabilities",
+    "action": "App\\Modules\\Ticket\\Controllers\\Api\\V1\\TicketReadbackController@capabilities",
+    "permission": "ticket.view|ticket.create|ticket.update",
+    "nativeAbilities": [
+      "tickets.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "ticketParityCapabilities",
+    "description": "Current registered Ticket parity operations and actor/token eligibility",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "domain": {
+                "scalar": true
+              },
+              "surface": {
+                "scalar": true
+              },
+              "operations": {
+                "list": {
+                  "fields": {
+                    "name": {
+                      "scalar": true
+                    },
+                    "path": {
+                      "scalar": true
+                    },
+                    "ability": {
+                      "scalar": true
+                    },
+                    "methods": {
+                      "list": {
+                        "scalar": true
+                      }
+                    },
+                    "token_authorized": {
+                      "scalar": true
+                    },
+                    "actor_authorized": {
+                      "scalar": true
+                    },
+                    "object_and_runtime_checks_required": {
+                      "scalar": true
+                    },
+                    "required_scopes": {
+                      "list": {
+                        "scalar": true
+                      }
+                    },
+                    "required_permissions": {
+                      "list": {
+                        "scalar": true
+                      }
+                    },
+                    "coordinator_profile": {
+                      "scalar": true
+                    },
+                    "conditional_authorization": {
+                      "list": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                }
+              },
+              "contract": {
+                "scalar": true
+              },
+              "limits": {
+                "fields": {
+                  "default_per_page": {
+                    "scalar": true
+                  },
+                  "maximum_per_page": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.tickets.context.get": {
+    "method": "GET",
+    "path": "/api/v1/tickets/context",
+    "routeName": "api.v1.tickets.context",
+    "action": "App\\Modules\\Ticket\\Controllers\\Api\\V1\\TicketReadbackController@context",
+    "permission": "ticket.view|ticket.create|ticket.update",
+    "nativeAbilities": [
+      "tickets.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "ticketParityContext",
+    "description": "Ticket form context and permitted catalog links",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "catalogs": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "limits": {
+                "fields": {
+                  "default_per_page": {
+                    "scalar": true
+                  },
+                  "maximum_per_page": {
+                    "scalar": true
+                  }
+                }
+              },
+              "context_fields": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "defaults": {
+                "fields": {
+                  "status_id": {
+                    "scalar": true
+                  },
+                  "priority_id": {
+                    "scalar": true
+                  },
+                  "estimated_minutes": {
+                    "scalar": true
+                  }
+                }
+              },
+              "owner_types": {
+                "list": {
+                  "scalar": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
       "additionalProperties": false
     }
   },
