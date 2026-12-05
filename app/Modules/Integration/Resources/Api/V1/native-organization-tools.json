@@ -16410,6 +16410,488 @@
       "additionalProperties": false
     }
   },
+  "nexum.org.sales.settings.approval_policy.get": {
+    "method": "GET",
+    "path": "/api/v1/sales/settings/approval-policy",
+    "routeName": "api.v1.sales.settings.approval-policy",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesAdministrationController@policy",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.settings.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesSettingsApprovalPolicyGet",
+    "description": "settings approval-policy",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "enabled": {
+                "scalar": true
+              },
+              "discount_percent_threshold": {
+                "scalar": true
+              },
+              "minimum_margin_percent": {
+                "scalar": true
+              },
+              "quote_total_ex_vat_threshold": {
+                "scalar": true
+              },
+              "manual_line_ex_vat_threshold": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.settings.approval_policy.update.patch": {
+    "method": "PATCH",
+    "path": "/api/v1/sales/settings/approval-policy",
+    "routeName": "api.v1.sales.settings.approval-policy.update",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesAdministrationController@updatePolicy",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.settings.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesSettingsApprovalPolicyUpdatePatch",
+    "description": "settings approval-policy update",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "enabled": {
+                "scalar": true
+              },
+              "discount_percent_threshold": {
+                "scalar": true
+              },
+              "minimum_margin_percent": {
+                "scalar": true
+              },
+              "quote_total_ex_vat_threshold": {
+                "scalar": true
+              },
+              "manual_line_ex_vat_threshold": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "If-Match"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "discount_percent_threshold": {
+              "type": "number"
+            },
+            "minimum_margin_percent": {
+              "type": "number"
+            },
+            "quote_total_ex_vat_threshold": {
+              "type": "number"
+            },
+            "manual_line_ex_vat_threshold": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "discount_percent_threshold",
+            "minimum_margin_percent",
+            "quote_total_ex_vat_threshold",
+            "manual_line_ex_vat_threshold"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "headers",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
   "nexum.org.storage.boxes.index.get": {
     "method": "GET",
     "path": "/api/v1/storage/boxes",

@@ -8,6 +8,9 @@ use App\Modules\Knowledge\Support\KnowledgeApiAccess;
 use App\Modules\LeadIntelligence\Actions\ExecuteLeadApiCommand;
 use App\Modules\LeadIntelligence\Controllers\Api\V1\LeadSegmentController;
 use App\Modules\LeadIntelligence\Support\LeadApiAccess;
+use App\Modules\Sales\Controllers\Api\V1\SalesAdministrationController;
+use App\Modules\Sales\Http\Middleware\SalesApiFields;
+use App\Modules\Sales\Http\Middleware\SalesApiGuard;
 use App\Modules\Workday\Controllers\Admin\WorkdaySettingsController;
 use Illuminate\Routing\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
@@ -18,6 +21,13 @@ return static function (iterable $registered): array {
     $knowledgeFields = ['default_visibility', 'default_status', 'default_review_days', 'default_priority'];
     $knowledgeFormPermissions = ['knowledge.view', 'knowledge.manage_drafts', 'knowledge.create', 'knowledge.update', 'knowledge.manage_settings'];
     $approved = [
+        'sales.settings.approval-policy' => ['GET', 'sales/settings/approval-policy', SalesAdministrationController::class.'@policy',
+            'sales.manage_settings', 'sales.settings.read', [SalesApiGuard::class, SalesApiFields::class],
+            ['sales_admin' => true, 'sales_permission' => 'sales.manage_settings', 'sales_fields' => []]],
+        'sales.settings.approval-policy.update' => ['PATCH', 'sales/settings/approval-policy', SalesAdministrationController::class.'@updatePolicy',
+            'sales.manage_settings', 'sales.settings.manage', [SalesApiGuard::class, SalesApiFields::class],
+            ['sales_admin' => true, 'sales_permission' => 'sales.manage_settings',
+                'sales_fields' => ['enabled', 'discount_percent_threshold', 'minimum_margin_percent', 'quote_total_ex_vat_threshold', 'manual_line_ex_vat_threshold']]],
         'workdays.settings' => ['GET', 'workday-settings', WorkdaySettingsController::class.'@settings',
             'workday.manage_settings', 'workdays.settings', [], []],
         'knowledge.settings' => ['GET', 'knowledge/settings', KnowledgeWorkspaceController::class.'@settings',
@@ -90,6 +100,9 @@ return static function (iterable $registered): array {
             'permission' => $permission, 'nativeAbilities' => [$ability], 'principalKinds' => ['employee']];
         if ($name === 'knowledge.lookups') {
             $row['queryEnums'] = ['type' => ['categories', 'tags']];
+        }
+        if ($name === 'sales.settings.approval-policy.update') {
+            $row['requiredHeaders'] = ['If-Match', 'Idempotency-Key'];
         }
         if (isset($responses[$name])) {
             $row['contractSupplement'] = ['responses' => $responses[$name]];

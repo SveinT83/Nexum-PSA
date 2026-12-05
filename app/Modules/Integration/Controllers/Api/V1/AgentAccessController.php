@@ -22,6 +22,7 @@ use App\Modules\Integration\Support\AgentClientTimeReports;
 use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
+use App\Modules\Integration\Support\AgentContractAttestationPreview;
 use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentCustomerRecords;
 use App\Modules\Integration\Support\AgentDocumentationRecords;
@@ -29,6 +30,7 @@ use App\Modules\Integration\Support\AgentEconomyOrders;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
 use App\Modules\Integration\Support\AgentKnowledgeArticles;
+use App\Modules\Integration\Support\AgentKnowledgeBookStackStatus;
 use App\Modules\Integration\Support\AgentLicenceRecords;
 use App\Modules\Integration\Support\AgentManagementTools;
 use App\Modules\Integration\Support\AgentPublicDiscovery;
@@ -111,8 +113,10 @@ final class AgentAccessController extends Controller
         $organization = array_fill_keys(AgentAccessIdentity::organizationGrants($principal)->pluck('tool')->all(), true);
         $clientWorkspace = AgentClientWorkspaceReads::operations();
         $nativeCustomerTools = $clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
-            + AgentLicenceProviderTools::definitions() + AgentTicketReplyDraft::definitions() + AgentTicketReadState::nativeFilterDefinitions();
-        $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools + AgentCommercialDeliveryReceipt::definitions(), $allowed)
+            + AgentLicenceProviderTools::definitions() + AgentTicketReplyDraft::definitions() + AgentTicketReadState::nativeFilterDefinitions()
+            + AgentSignalRecords::contactDefinitions() + AgentKnowledgeBookStackStatus::definitions();
+        $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools + AgentCommercialDeliveryReceipt::definitions()
+            + AgentContractAttestationPreview::definitions(), $allowed)
             ? AgentNativeOrganizationExecutor::catalogueFilter($request, $principal) : null;
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
@@ -131,6 +135,10 @@ final class AgentAccessController extends Controller
                     || ($nativeAllowed && $nativeAllowed(AgentTicketReplyDraft::operation()) && AgentTicketReplyDraft::grants($principal)->exists()))
                 && ($definition['pack'] !== AgentCommercialDeliveryReceipt::PACKAGE
                     || ($nativeAllowed && $nativeAllowed(AgentCommercialDeliveryReceipt::operation()) && AgentCommercialDeliveryReceipt::grants($principal)->exists()))
+                && ($definition['pack'] !== AgentKnowledgeBookStackStatus::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed(AgentKnowledgeBookStackStatus::operation()) && AgentKnowledgeBookStackStatus::grants($principal)->exists()))
+                && ($definition['pack'] !== AgentContractAttestationPreview::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed(AgentContractAttestationPreview::operation()) && AgentContractAttestationPreview::grants($principal)->exists()))
                 && ($definition['pack'] !== AgentClientWorkspaceReads::PACKAGE || ($nativeAllowed && $nativeAllowed($clientWorkspace[$name])))
                 && ($definition['pack'] !== AgentLicenceProviderTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentLicenceProviderTools::visible($name, $allowed)))
@@ -143,6 +151,8 @@ final class AgentAccessController extends Controller
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketPlannedLineTools::grants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketReadState::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketReadState::visible($principal, $name)))
+                && ($definition['pack'] !== AgentSignalRecords::CONTACT_PACKAGE
+                    || ($nativeAllowed && $nativeAllowed($definition) && AgentSignalRecords::contactGrants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketCosts::PACKAGE || AgentTicketCosts::permitted($request, $name))
                 && ($definition['pack'] !== AgentTaskScheduleCommands::PACKAGE || AgentTaskScheduleCommands::visible($principal, $name))
                 && ($definition['pack'] !== AgentMarketingRecords::PACKAGE || AgentMarketingRecords::visible($principal, $name))
@@ -213,6 +223,7 @@ final class AgentAccessController extends Controller
                 'quote_cadence' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES))],
                 'sales_local_activity_type' => [\Illuminate\Validation\Rule::in(AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES)],
                 'contract_communication_kind' => [\Illuminate\Validation\Rule::in(AgentCommercialCommunication::KINDS)],
+                'legacy_document_type' => [\Illuminate\Validation\Rule::in(AgentContractAttestationPreview::DOCUMENT_TYPES)],
                 'lead_type' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Sales\Actions\EnsureSalesDefaults::TYPES))],
                 'lead_temperature' => ['integer', 'between:1,5'],
                 'lead_estimate' => ['integer', 'between:0,1000000'],
@@ -283,6 +294,12 @@ final class AgentAccessController extends Controller
         }
         if ($tool === AgentCommercialDeliveryReceipt::TOOL) {
             return response()->json(AgentNativeOrganizationExecutor::readCommercialDeliveryReceipt($request, $args))->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentKnowledgeBookStackStatus::TOOL) {
+            return response()->json(AgentNativeOrganizationExecutor::readKnowledgeBookStackStatus($request, $args))->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentContractAttestationPreview::TOOL) {
+            return response()->json(AgentNativeOrganizationExecutor::readContractAttestationPreviewStatus($request, $args))->header('Cache-Control', 'no-store');
         }
         if ($definition['pack'] === AgentLicenceProviderTools::PACKAGE) {
             if (! ($definition['write'] ?? false)) {

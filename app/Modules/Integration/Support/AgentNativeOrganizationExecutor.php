@@ -148,6 +148,31 @@ final class AgentNativeOrganizationExecutor
         }, 3);
     }
 
+    public static function readContractAttestationPreviewStatus(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $contract = AgentContractAttestationPreview::authorize($outer, $args);
+            $type = $args['document_type'];
+            $result = self::runRegistered($outer, AgentContractAttestationPreview::operation(), [
+                'path' => ['contract' => $contract->id], 'query' => ['document_type' => $type],
+            ]);
+
+            return AgentContractAttestationPreview::project($contract, $type, $result);
+        }, 3);
+    }
+
+    public static function readKnowledgeBookStackStatus(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $article = AgentKnowledgeBookStackStatus::authorize($outer, $args);
+            $article->setRelation('bookStackSyncState', $article->bookStackSyncState()->lockForUpdate()->first());
+            $result = self::runRegistered($outer, AgentKnowledgeBookStackStatus::operation(), ['path' => ['article' => $article->getRouteKey()]]);
+            abort_unless($result['status'] === 200, $result['status'] >= 400 ? $result['status'] : 502);
+
+            return AgentKnowledgeBookStackStatus::project($article, $result['body']);
+        }, 3);
+    }
+
     public static function prepareTicketReplyDraft(Request $outer, array $args): array
     {
         return DB::transaction(function () use ($outer, $args): array {

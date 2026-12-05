@@ -252,6 +252,39 @@ final class AgentNativeOrganizationExecutorTest extends TestCase
         $this->invokeTool($headers, array_replace($input, ['idempotency_key' => 'company-profile-stale']), $update)->assertStatus(412);
     }
 
+    public function test_sales_policy_reads_and_revises_the_native_policy_under_separate_organization_grants(): void
+    {
+        $read = 'nexum.org.sales.settings.approval_policy.get';
+        $write = 'nexum.org.sales.settings.approval_policy.update.patch';
+        $path = '/api/v1/sales/settings/approval-policy';
+        [$actor, $principal, $headers] = $this->bind();
+        $actor->givePermissionTo(Permission::findOrCreate('sales.manage_settings', 'web'));
+        $readonly = $actor->createToken('Policy read fixture', ['sales.settings.read'], now()->addHour());
+        $editor = $actor->createToken('Policy editor fixture', ['sales.settings.read', 'sales.settings.manage'], now()->addHour());
+        $asEditor = $headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$editor->plainTextToken];
+        $this->grant($actor, $principal, $read);
+        $initial = $this->invokeTool($asEditor, [], $read)->assertOk()->json('body');
+        Auth::forgetGuards();
+        $this->getJson($path, ['Authorization' => 'Bearer '.$readonly->plainTextToken])->assertOk()->assertExactJson($initial);
+        $input = [
+            'body' => ['enabled' => true, 'discount_percent_threshold' => 14, 'minimum_margin_percent' => 11,
+                'quote_total_ex_vat_threshold' => 22000, 'manual_line_ex_vat_threshold' => 5500],
+            'headers' => ['If-Match' => $initial['data']['revision']], 'idempotency_key' => (string) Str::uuid(),
+        ];
+        $this->invokeTool($asEditor, $input, $write)->assertForbidden();
+        $this->grant($actor, $principal, $write);
+        $this->invokeTool($headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$readonly->plainTextToken], $input, $write)->assertForbidden();
+        $saved = $this->invokeTool($asEditor, $input, $write)->assertOk()->assertJsonPath('body.data.enabled', true);
+        $this->invokeTool($asEditor, $input + ['receipt_only' => true], $write)->assertExactJson($saved->json());
+        $this->invokeTool($asEditor, $input, $write)->assertExactJson($saved->json());
+        $this->invokeTool($asEditor, array_replace($input, ['idempotency_key' => (string) Str::uuid()]), $write)->assertConflict();
+        Auth::forgetGuards();
+        $this->getJson($path, ['Authorization' => 'Bearer '.$readonly->plainTextToken])->assertOk()
+            ->assertExactJson(['data' => $saved->json('body.data')]);
+        $actor->revokePermissionTo('sales.manage_settings');
+        $this->invokeTool($asEditor, $input + ['receipt_only' => true], $write)->assertForbidden();
+    }
+
     public function test_staff_only_native_operation_rejects_a_genuine_separately_bound_agent_pat(): void
     {
         [$actor, $principal, $headers] = $this->bind('agent');

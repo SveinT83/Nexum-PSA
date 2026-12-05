@@ -14,8 +14,10 @@ use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentEconomyOrders;
 use App\Modules\Integration\Support\AgentDocumentationRecords;
 use App\Modules\Integration\Support\AgentKnowledgeArticles;
+use App\Modules\Integration\Support\AgentKnowledgeBookStackStatus;
 use App\Modules\Integration\Support\AgentCommercialCommunication;
 use App\Modules\Integration\Support\AgentCommercialDeliveryReceipt;
+use App\Modules\Integration\Support\AgentContractAttestationPreview;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientWorkspaceReads;
@@ -59,7 +61,7 @@ require dirname(__DIR__).'/vendor/autoload.php';
 $tools = [];
 $routes = [];
 foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, AgentCommercialRecords::class, AgentCommercialCommunication::class,
-    AgentCommercialDeliveryReceipt::class,
+    AgentCommercialDeliveryReceipt::class, AgentContractAttestationPreview::class, AgentKnowledgeBookStackStatus::class,
     AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentSalesQuotePdf::class, AgentSalesQuoteDraftTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
     AgentCustomerReportDiscovery::class,
     AgentTicketReplyDraft::class, AgentTicketReadState::class,

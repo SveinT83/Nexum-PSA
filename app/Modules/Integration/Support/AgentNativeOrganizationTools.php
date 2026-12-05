@@ -88,6 +88,8 @@ final class AgentNativeOrganizationTools
                 $evidence = 'Original ReportRegistry index and detail responses are compared with both named organization tools under the same actor and current permissions.';
             } elseif ($op['method'] === 'GET' && in_array($op['routeName'], ['api.v1.data-exchange.sources.index', 'api.v1.data-exchange.sources.show'], true)) {
                 $evidence = 'AgentNativeDataExchangeCatalogTest compares each complete native response using the same employee credential, visible source permissions and exact organization grant.';
+            } elseif ($op['method'] === 'GET' && $op['routeName'] === 'api.v1.sales.settings.approval-policy') {
+                $evidence = 'AgentNativeOrganizationExecutorTest compares the complete approval policy and revision with the native employee GET, before and after a separately granted update.';
             } elseif (self::isTicketContext($op)) {
                 $evidence = 'AgentNativeTicketDiscoveryTest checks full native Ticket form context with all catalog links on the PSA origin and the same employee token.';
             } elseif (preg_match('/^api\.v1\.taxonomy\.(categories|tags)\.(index:GET|show:GET|store:POST|update:PUT|update:PATCH|destroy:DELETE)$/D', $op['routeName'].':'.$op['method'])) {

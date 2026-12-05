@@ -12,6 +12,9 @@ final class AgentGrantObject
 {
     public static function field(array $definition): ?string
     {
+        if (($definition['pack'] ?? null) === AgentSignalRecords::CONTACT_PACKAGE) {
+            return 'contact_id';
+        }
         if (($definition['pack'] ?? null) === AgentContacts::PACKAGE) {
             return isset($definition['fields']['contact_id']) ? 'contact_id' : (isset($definition['fields']['scope_id']) ? 'scope_id' : null);
         }
