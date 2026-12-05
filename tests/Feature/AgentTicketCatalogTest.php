@@ -63,6 +63,31 @@ class AgentTicketCatalogTest extends TestCase
             $call($singular, ['ticket_id' => $ticket->id])->assertOk()->assertJsonPath('data.name', $value->name);
             $call($singular, ['ticket_id' => $other->id])->assertNotFound();
         }
+        $history = function ($name, $params = []) use ($headers, $client, $ticket) {
+            Auth::forgetGuards();
+
+            return $this->postJson('/api/v1/agent-access/tools/nexum.tickets.'.$name,
+                ['arguments' => $params + ['client_id' => $client->id, 'ticket_id' => $ticket->id]], $headers);
+        };
+        foreach (['history', 'history_event', 'message_summaries', 'message', 'lifecycle'] as $name) {
+            $grant('nexum.tickets.'.$name, $ticket->id);
+        }
+        $event = $ticket->events()->create(['actor_id' => $actor->id, 'type' => 'marked_read', 'message' => 'Customer note']);
+        $reply = $ticket->messages()->create(['author_id' => $actor->id, 'author_type' => 'user', 'type' => 'internal_note',
+            'visibility' => 'internal', 'body' => 'Current customer']);
+        $foreignEvent = $other->events()->create(['actor_id' => $actor->id, 'type' => 'marked_read', 'message' => 'Other note']);
+        $history('history')->assertOk()->assertJsonFragment(['message' => 'Customer note']);
+        $history('history_event', ['event_id' => $event->id])->assertOk()->assertJsonPath('data.message', 'Customer note');
+        $history('history_event', ['event_id' => $foreignEvent->id])->assertNotFound();
+        $history('message_summaries')->assertOk()->assertJsonFragment(['id' => $reply->id])->assertJsonMissingPath('items.0.body');
+        $history('message', ['message_id' => $reply->id])->assertOk()->assertJsonPath('data.body', 'Current customer');
+        $ticket->update(['metadata' => ['transfer_message_cutoff' => $reply->id]]);
+        $history('history_event', ['event_id' => $event->id])->assertForbidden();
+        $history('message', ['message_id' => $reply->id])->assertNotFound();
+        $history('message_summaries')->assertOk()->assertJsonCount(0, 'items');
+        $ticket->delete();
+        $history('lifecycle')->assertOk()->assertJsonPath('data.id', $ticket->id);
+        $history('message_summaries')->assertNotFound();
         $actor->revokePermissionTo('ticket.view');
         $call('priority', ['ticket_id' => $ticket->id])->assertForbidden();
     }

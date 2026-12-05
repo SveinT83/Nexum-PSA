@@ -122,14 +122,18 @@ class ClientLicenceController extends Controller
         DomainApiInput::validate($request, $rules);
         abort_unless(config('clients-api.provider_writes_enabled'), 409, 'Client API provider writes are disabled.');
         $request->attributes->set('client_external_resource', 'cloudfactory:'.$client->id);
-        $authorize = function () use ($request, $client) {
+        $authorizeMcp = $request->attributes->get('direct_mcp_licence_authorize');
+        abort_if($authorizeMcp !== null && ! $authorizeMcp instanceof \Closure, 403);
+        $authorize = function () use ($request, $client, $authorizeMcp) {
+            $authorizeMcp?->__invoke();
             abort_unless((int) $this->client($request)->id === (int) $client->id, 403);
             abort_unless(config('clients-api.provider_writes_enabled'), 409);
             if ($request->route('subscription')) {
                 Subscription::query()->where('client_id', $client->id)->findOrFail($request->route('subscription'));
             }
         };
-        $result = app(ExecuteClientCommand::class)->handle($request, $authorize, function () use ($request, $client, $portal, $kind) {
+        $result = app(ExecuteClientCommand::class)->handle($request, $authorize, function () use ($request, $client, $portal, $kind, $authorizeMcp) {
+            $authorizeMcp?->__invoke();
             $given = $request->header('If-Match');
             abort_unless($given, 428, 'Read the licence context revision and supply If-Match.');
             abort_unless(hash_equals(ClientLicenceRevision::of($client), trim($given, '"')), 409, 'Licence context changed; review it again.');
