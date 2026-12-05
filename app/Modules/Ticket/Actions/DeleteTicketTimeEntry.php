@@ -4,18 +4,18 @@ namespace App\Modules\Ticket\Actions;
 
 use App\Http\Middleware\EnforceTechRoutePermission;
 use App\Models\Core\User;
-use App\Modules\Economy\Models\EconomyOrderLine;
 use App\Modules\Economy\Support\EconomyMutex;
 use App\Modules\Ticket\Models\Ticket;
 use App\Modules\Ticket\Models\TicketEvent;
 use App\Modules\Ticket\Models\TicketTimeEntry;
 use App\Modules\Ticket\Services\TicketActionGuard;
 use App\Modules\Ticket\Services\TicketMutationScopeGuard;
+use App\Modules\Ticket\Services\TicketTimeEntryProtection;
 use App\Modules\Ticket\Support\TicketAction;
+use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /** Only unprocessed direct time can be removed; the audit survives the removed source. */
@@ -55,7 +55,8 @@ final class DeleteTicketTimeEntry
         ];
     }
 
-    public function handle(Ticket $ticket, int $entryId, User $actor, array $input): TicketEvent
+    /** @param  null|Closure(Ticket, User): array  $authorizeScope */
+    public function handle(Ticket $ticket, int $entryId, User $actor, array $input, ?Closure $authorizeScope = null): TicketEvent
     {
         $this->authorize($ticket, $actor);
         // Read ownership before the transaction so waiting for Workday cannot pin an old
@@ -63,7 +64,7 @@ final class DeleteTicketTimeEntry
         $candidate = TicketTimeEntry::query()->where('ticket_id', $ticket->id)->find($entryId);
 
         // Sharing the billing mutex prevents a financial source being created during deletion.
-        return app(EconomyMutex::class)->run(function () use ($ticket, $entryId, $actor, $input, $candidate) {
+        return app(EconomyMutex::class)->run(function () use ($ticket, $entryId, $actor, $input, $candidate, $authorizeScope) {
             // Workday takes worker -> time entry -> Ticket locks. Use that order after Economy.
             $users = array_values(array_unique(array_filter([$actor->id, $candidate?->user_id])));
             sort($users);
@@ -76,6 +77,7 @@ final class DeleteTicketTimeEntry
             abort_if($entry && (int) $entry->user_id !== (int) $candidate?->user_id, 409, 'Time entry ownership changed. Request a new preview.');
             $currentTicket = Ticket::query()->lockForUpdate()->findOrFail($ticket->id);
             $this->authorize($currentTicket, $currentActor);
+            $auditContext = $authorizeScope ? $authorizeScope($currentTicket, $currentActor) : [];
             $requestHash = hash('sha256', json_encode([
                 'ticket_id' => (int) $ticket->id, 'time_entry_id' => $entryId,
                 'reason' => $input['reason'], 'preview_token' => $input['preview_token'],
@@ -103,7 +105,7 @@ final class DeleteTicketTimeEntry
                 'type' => 'time_entry_deleted', 'message' => 'Erroneous Ticket time entry deleted.',
                 'before' => $entry->attributesToArray(),
                 'after' => ['deleted' => true, 'time_entry_id' => $entry->id, 'reason' => $input['reason']],
-                'metadata' => ['key_hash' => $keyHash, 'request_hash' => $requestHash],
+                'metadata' => ['key_hash' => $keyHash, 'request_hash' => $requestHash] + $auditContext,
             ]);
             abort_unless($entry->delete(), 409, 'Time entry deletion was not applied.');
             // Exact retries must not invalidate unrelated Economy previews.
@@ -143,40 +145,7 @@ final class DeleteTicketTimeEntry
         if (app(TicketActionGuard::class)->reason($ticket, TicketAction::REGISTER_TIME, $actor) !== null) {
             $blockers[] = 'workflow_blocked';
         }
-        if ($entry->task_id !== null || $entry->type !== 'manual') {
-            $blockers[] = 'not_direct_manual_time';
-        }
-        if ($entry->billing_status !== 'pending' || $entry->timebank_status !== 'pending') {
-            $blockers[] = 'time_already_processed';
-        }
-        if ($entry->allocation()->when($lock, fn ($query) => $query->lockForUpdate())->exists()) {
-            $blockers[] = 'financial_allocation_exists';
-        }
-        if (EconomyOrderLine::query()->whereIn('source_type', array_unique([$entry->getMorphClass(), TicketTimeEntry::class]))
-            ->where('source_id', $entry->id)->when($lock, fn ($query) => $query->lockForUpdate())->exists()) {
-            $blockers[] = 'financial_order_exists';
-        }
-        abort_unless(Schema::hasTable('workday_source_allocations') && Schema::hasTable('workday_revisions'),
-            503, 'Apply the existing Workday source migrations before enabling time deletion.');
-        $key = 'ticket:'.$entry->id;
-        $referenced = DB::table('workday_source_allocations')->where('source_key', $key)->when($lock, fn ($query) => $query->lockForUpdate())->exists();
-        // Also protect retained pre-index snapshots; do not limit to today's/current revision.
-        if (! $referenced) {
-            foreach (DB::table('workday_revisions')->where('snapshot', 'like', '%"'.$key.'"%')->select('snapshot')->when($lock, fn ($query) => $query->lockForUpdate())->cursor() as $revision) {
-                $snapshot = json_decode($revision->snapshot, true, flags: JSON_THROW_ON_ERROR);
-                foreach ($snapshot['allocations'] ?? [] as $allocation) {
-                    if (($allocation['source_key'] ?? null) === $key) {
-                        $referenced = true;
-                        break 2;
-                    }
-                }
-            }
-        }
-        if ($referenced) {
-            $blockers[] = 'retained_workday_reference';
-        }
-
-        return $blockers;
+        return [...$blockers, ...app(TicketTimeEntryProtection::class)->blockers($entry, $lock)];
     }
 
     private function assertPreview(string $token, Ticket $ticket, TicketTimeEntry $entry, User $actor): void

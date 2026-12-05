@@ -7,6 +7,8 @@ use App\Models\Clients\ClientSite;
 use App\Models\Core\User;
 use App\Models\Tech\Work\Assets\Asset;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
+use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
+use App\Modules\Integration\Support\AgentTicketCosts;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use App\Modules\Ticket\Actions\StoreTicket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -83,7 +85,9 @@ final class AgentAccessTest extends TestCase
         $listed = array_column($this->getJson('/api/v1/agent-access/catalogue', $headers)->assertOk()->json('tools'), 'name');
         foreach ($names as $index => $name) {
             $startRateWindow($index);
-            if (! AgentToolCatalogue::eligible($definitions[$name], 'agent') || $definitions[$name]['pack'] === AgentExternalTicketCommands::PACKAGE) {
+            if (($definitions[$name]['scope'] ?? 'customer') === 'organization'
+                || ! AgentToolCatalogue::eligible($definitions[$name], 'agent')
+                || in_array($definitions[$name]['pack'], [AgentExternalTicketCommands::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE], true)) {
                 $this->assertNotContains($name, $listed);
                 $call($name, [])->assertForbidden();
                 continue;
@@ -93,6 +97,11 @@ final class AgentAccessTest extends TestCase
         }
         foreach ($names as $index => $name) {
             $startRateWindow($index);
+            if (($definitions[$name]['scope'] ?? 'customer') === 'organization') {
+                $call($name, ['client_id' => $other->id])->assertForbidden();
+
+                continue;
+            }
             $schema = AgentToolCatalogue::contract($name, $definitions[$name])['inputSchema'];
             if (! isset($schema['properties']['client_id'])) {
                 $response = $call($name, [])->assertOk()->json('items');
@@ -313,7 +322,9 @@ final class AgentAccessTest extends TestCase
         $this->assertDatabaseCount('mcp_operation_receipts', 1);
         Queue::fake();
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
-            $actor->givePermissionTo(Permission::findOrCreate($definition['permission'], 'web'));
+            if ($definition['permission'] !== null) {
+                $actor->givePermissionTo(Permission::findOrCreate($definition['permission'], 'web'));
+            }
             DB::table('mcp_tool_grants')->insertOrIgnore(['principal_id' => $principal, 'client_id' => $client->id, 'tool' => $name]);
         }
         Auth::forgetGuards();
@@ -565,7 +576,8 @@ final class AgentAccessTest extends TestCase
         $cost = $billingTicket->costEntries()->create(['item_name' => 'Fixture', 'quantity' => 2, 'unit_price_ex_vat' => '25.00',
             'currency' => 'NOK', 'status' => 'actual', 'billing_status' => 'pending']);
         $costData = $post('nexum.tickets.cost_entries', $billingArgs)->assertOk()->json('items.0');
-        $post('nexum.tickets.cost_entry', $billingArgs + ['cost_entry_id' => $cost->id])->assertOk()->assertExactJson($costData);
+        $post('nexum.tickets.cost_entry', $billingArgs + ['cost_entry_id' => $cost->id])->assertOk()
+            ->assertExactJson($costData + ['revision' => AgentTicketCosts::revision($cost->fresh())]);
         $post('nexum.tickets.cost_entry', $ticketArgs + ['cost_entry_id' => $cost->id])->assertNotFound();
         foreach (['workflow_options', 'conversation', 'attachments', 'cost_entries', 'time_entries', 'planned_lines'] as $record) {
             $post('nexum.tickets.'.$record, $ticketArgs)->assertOk();

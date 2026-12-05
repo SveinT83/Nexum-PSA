@@ -54,7 +54,9 @@ final class AgentBusinessCommands
         ] + AgentTicketCommands::definitions() + AgentWorkflowCommands::definitions() + AgentTicketDocumentation::commands() + AgentTicketMailbox::commands() + AgentSalesQuotes::commands()
             + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands() + AgentRiskTools::commands() + AgentEconomyOrders::commands() + AgentManualAssets::commands()
             + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands() + AgentDocumentationRecords::commands()
-            + AgentTaskScheduleCommands::definitions() + AgentContacts::commands();
+            + AgentTaskScheduleCommands::definitions() + AgentContacts::commands() + AgentTicketTimeTools::commands() + AgentCommercialCommunication::commands()
+            + AgentTicketCosts::commands() + AgentTaskClassification::commands() + AgentSalesQuoteDraftTools::commands()
+            + AgentSalesQuoteConversionPlans::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -64,6 +66,14 @@ final class AgentBusinessCommands
                 'principal_kinds' => $command['principal_kinds'] ?? ['employee', 'agent'],
                 'description' => 'Read the committed Nexum receipt for '.$name.' under the current identity, customer and idempotency key.',
                 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid'] + (AgentGrantObject::field($command) ? ['scope_id' => 'id?'] : [])];
+            if ($command['pack'] === AgentTicketTimeTools::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id.';
+            }
+            if ($command['pack'] === AgentSalesQuoteConversionPlans::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the plan ID as scope_id.';
+            }
         }
 
         return $result;
@@ -86,7 +96,13 @@ final class AgentBusinessCommands
         $knowledge = isset(AgentKnowledgeArticles::commands()[$operation]);
         $document = isset(AgentDocumentationRecords::commands()[$operation]);
         $contact = isset(AgentContacts::commands()[$operation]);
+        $ticketTime = isset(AgentTicketTimeTools::commands()[$operation]);
         $commercialUpdate = $operation === AgentSalesOpportunityTools::UPDATE_COMMERCIAL;
+        $communicationPreview = $operation === AgentCommercialCommunication::PREVIEW;
+        $ticketCost = isset(AgentTicketCosts::commands()[$operation]);
+        $taskClassification = $operation === AgentTaskClassification::WRITE;
+        $quoteTemplate = $operation === AgentSalesQuoteDraftTools::APPLY;
+        $quoteConversion = $operation === AgentSalesQuoteConversionPlans::WRITE;
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
         if ($reading) {
@@ -126,8 +142,28 @@ final class AgentBusinessCommands
             if ($contact) {
                 AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
             }
+            if ($ticketTime) {
+                AgentTicketTimeTools::receiptScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
+            }
             if ($commercialUpdate) {
                 AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
+            }
+            if ($communicationPreview) {
+                AgentCommercialCommunication::authorizeReceipt($client, (int) $receipt->scope_object_id, $result['data']['id'], $request);
+            }
+            if ($ticketCost) {
+                AgentTicketCosts::authorizeReceipt($operation, $client, (int) $receipt->scope_object_id, $request);
+            }
+            if ($taskClassification) {
+                AgentTaskClassification::task($client, (int) $receipt->scope_object_id, $request->user());
+            }
+            if ($quoteTemplate) {
+                AgentSalesQuoteDraftTools::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteDraftTools::version($client, (int) $receipt->scope_object_id);
+            }
+            if ($quoteConversion) {
+                AgentSalesQuoteConversionPlans::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteConversionPlans::plan($client, (int) $receipt->scope_object_id);
             }
 
             return $result;
@@ -136,7 +172,8 @@ final class AgentBusinessCommands
         ksort($args);
         $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
         if ($receipt) {
-            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact) && (int) $receipt->client_id !== $client, 404);
+            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate || $quoteConversion)
+                && (int) $receipt->client_id !== $client, 404);
             abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
 
             $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
@@ -172,15 +209,45 @@ final class AgentBusinessCommands
             if ($contact) {
                 AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
             }
+            if ($ticketTime) {
+                AgentTicketTimeTools::receiptScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
+            }
             if ($commercialUpdate) {
                 AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
+            }
+            if ($communicationPreview) {
+                AgentCommercialCommunication::authorizeReceipt($client, (int) $receipt->scope_object_id, $result['data']['id'], $request);
+            }
+            if ($ticketCost) {
+                AgentTicketCosts::authorizeReceipt($operation, $client, (int) $receipt->scope_object_id, $request);
+            }
+            if ($taskClassification) {
+                AgentTaskClassification::task($client, (int) $receipt->scope_object_id, $request->user());
+            }
+            if ($quoteTemplate) {
+                AgentSalesQuoteDraftTools::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteDraftTools::version($client, (int) $receipt->scope_object_id);
+            }
+            if ($quoteConversion) {
+                AgentSalesQuoteConversionPlans::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteConversionPlans::plan($client, (int) $receipt->scope_object_id);
             }
 
             return $result;
         }
         $actor = $request->user();
         $customer = Client::query()->findOrFail($client);
-        if ($risk) {
+        if ($communicationPreview) {
+            [$object, $deliveryState] = AgentCommercialCommunication::preview($args, $request);
+        } elseif ($ticketCost) {
+            [$object, $costState] = AgentTicketCosts::execute($name, $args, $request);
+        } elseif ($taskClassification) {
+            $object = AgentTaskClassification::execute($args, $request);
+        } elseif ($quoteTemplate) {
+            $object = AgentSalesQuoteDraftTools::apply($args, $request, $principal);
+        } elseif ($quoteConversion) {
+            $object = AgentSalesQuoteConversionPlans::execute($args, $request, $principal);
+        } elseif ($risk) {
             $object = AgentRiskTools::execute($name, $args, $request);
         } elseif ($calendar) {
             $object = AgentCalendarTools::execute($name, $args, $request);
@@ -208,6 +275,8 @@ final class AgentBusinessCommands
             $object = AgentDocumentationRecords::execute($name, $args, $request, $principal);
         } elseif ($contact) {
             $object = AgentContacts::execute($name, $args, $request, $principal);
+        } elseif ($ticketTime) {
+            $object = AgentTicketTimeTools::execute($name, $args, $request);
         } elseif (isset(AgentTicketCommands::definitions()[$name])) {
             $object = AgentTicketCommands::execute($name, $args, $request, 'mcp:'.hash('sha256', $principal->id.':'.$key), $correlation);
         } elseif ($name === 'nexum.clients.update_notes') {
@@ -286,6 +355,15 @@ final class AgentBusinessCommands
         if ($mail) {
             $result['data'] = $mailState;
         }
+        if ($communicationPreview) {
+            $result['data'] = $deliveryState;
+        }
+        if ($ticketCost) {
+            $result['data'] = $costState;
+        }
+        if ($quoteConversion) {
+            $result['data'] = AgentSalesQuoteConversionPlans::result($object);
+        }
         if ($asset) {
             $result['data'] = AgentManualAssets::fields($object);
         }
@@ -298,10 +376,15 @@ final class AgentBusinessCommands
         if ($scheduleConfig) {
             $result['data'] = AgentTaskScheduleCommands::result($operation, $object, $request);
         }
-        $scope = $contact ? ($args['contact_id'] ?? null) : ($args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['asset_id']
-            ?? $args['risk_assessment_id'] ?? $args['risk_item_id'] ?? $args['risk_update_id'] ?? $args['order_id']
-            ?? $args['calendar_event_id'] ?? $args['article_id'] ?? $args['documentation_id']
-            ?? $args['template_schedule_id'] ?? $args['template_id'] ?? null);
+        $scope = match (true) {
+            $quoteConversion => $args['plan_id'],
+            $quoteTemplate => $args['version_id'],
+            $contact => $args['contact_id'] ?? null,
+            default => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['asset_id']
+                ?? $args['risk_assessment_id'] ?? $args['risk_item_id'] ?? $args['risk_update_id'] ?? $args['order_id']
+                ?? $args['calendar_event_id'] ?? $args['article_id'] ?? $args['documentation_id']
+                ?? $args['template_schedule_id'] ?? $args['template_id'] ?? $args['contract_id'] ?? null,
+        };
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
             'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
             'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $scope, 'created_at' => now(), 'updated_at' => now()]);
