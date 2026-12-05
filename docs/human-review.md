@@ -1,5 +1,23 @@
 # Human Review Register
 
+## HR-2026-12-03-PSA-COMPOSER-420 — Shared PHP dependency update
+
+**Status:** Pending human verification. Svein approved preparing the dedicated Dev PR and running the complete regression on 3 December 2026. The change owner tracks evidence in [PSA #420](https://github.com/SveinT83/Nexum-PSA/issues/420).
+
+**Scope:** The shared Composer lock updates the eleven packages with published advisories plus Laravel Sanctum, and adds two JWT subpackages. The root requirements are unchanged. The first candidate passed the lock audit but failed the stateful API request immediately following a successful OIDC login. The prior lock passed that same test. Laravel 12.75 stores a derived password hash in the session, and Sanctum 4.2.0 compared it with the raw stored hash. The candidate now uses Sanctum 4.5.0. Human verification must include a stateful request after real employee sign-in and revocation after logout.
+
+On 5 December the public Composer audit identified two additional advisories in web-token/jwt-library 4.3.0 (PKSA-y3xw-khw2-xjb1 and PKSA-b2k6-xbsy-xh97). The revised lock updates that package to 4.3.1. Both full and production-only audits report zero advisories for this revision. Svein authorized the merge to main. The personal verification items below remain pending.
+
+**Verification in Dev:** Using controlled identities and synthetic data, confirm personal SSO with the second factor, authenticated and denied API access, a spreadsheet import/export round trip, PDF output and a queued mail to the approved test sink. Check that a signed-in employee can open and save a Ticket and that an unauthorized customer is denied. Verify worker startup and application health after installing the reviewed lock. Record the tested release and reviewer here.
+
+The final isolated PHP 8.3.37 run discovered 4,006 unique tests. 4,005 passed, one conditional UserSecurity SSO test skipped, no failures or errors, 111,136 assertions. Both Composer audits were clear. The SSO test also ran separately with the unpublished Dev provider and its native SQLite test harness and passed 17 assertions. Ten trigger catalogue and normalization tests on that copy passed 73 assertions. Only the versioned dependency candidate enters release review.
+
+On 5 December the revised lock was verified on PHP 8.3.37. All 4,006 discovered test identifiers ran exactly once, with 4,005 passes, one conditional skip, 111,136 assertions and zero errors or failures. PHPUnit reported test deprecations. A separate isolated run with the existing unpublished Dev provider passed that conditional SSO test with 17 assertions and passed 21 trigger and normalization tests with 111 assertions. On production VM169, PHP 8.3.6 and Composer 2.7.1 installed the same production lock into a private isolated directory. Both platform checks and the Laravel autoloader passed. The active production release was unchanged during these checks.
+
+The 5 December release candidate upgrades twelve production packages and adds two JWT subpackages. An unrestricted dry run under the unchanged root constraints would introduce another 80 updates, 15 installations and one removal. It includes Fortify with passkeys, Google2FA 8 to 9 and swagger-php 6 to 7. These follow-up changes need their own compatibility testing. PR #424 records the direct package versions from the solver. Laravel 13, Livewire 4 and Laravel MCP 1 require separate root constraint changes.
+
+**Deployment and recovery:** Build from the exact lock with `composer install`, rebuild the release caches and restart workers using the normal release mechanism. No application migration is introduced by this PR. Roll back to the prior complete release including its vendor tree and caches. Read back health, login and worker status before reopening traffic. Production promotion has its own change approval.
+
 ## HR-2026-12-02-TICKET-CONTEXT — Create a Ticket from its working context
 
 Status: Reviewed. Svein Tore approved this checklist on 2 December 2026 (“Godkjent”). Scope: [approved RFC](rfc/2026-12-02-contextual-ticket-creation.md). New Ticket was merged to main in [PR #421](https://github.com/SveinT83/Nexum-PSA/pull/421), merge commit bd420741. Production deployment completed on 2 December 2026. No database migration, new job or front-end build is required.
