@@ -542,7 +542,8 @@ final class AgentAccessTest extends TestCase
         $post('nexum.tickets.time_entry', $billingArgs + ['time_entry_id' => $privateEntry->id])->assertNotFound();
         $visibleTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Shared fixture'], $owner, $billingTicket);
         $post('nexum.tasks.update_details', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'title' => 'Forbidden change', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
-        $post('nexum.tasks.complete', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'idempotency_key' => (string) Str::uuid()])->assertUnprocessable();
+        $post('nexum.tasks.complete', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'idempotency_key' => (string) Str::uuid()])
+            ->assertUnprocessable()->assertJsonPath('code', 'ticket_task_time_required');
         $this->assertNull($visibleTask->refresh()->completed_at);
         $storeTask = app(\App\Modules\Task\Actions\StoreTask::class);
         $parent = $storeTask->handle(['title' => 'Delivery'], $owner, $billingTicket);

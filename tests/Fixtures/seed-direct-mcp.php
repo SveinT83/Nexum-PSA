@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Models\Clients\Client;
 use App\Models\Core\User;
+use App\Modules\Task\Actions\StoreTask;
+use App\Modules\Ticket\Actions\StoreTicket;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,6 +37,11 @@ $actor->givePermissionTo(Permission::findOrCreate('asset.create', 'web'));
 $token = $actor->createToken('disposable-e2e', ['nexum.mcp.use'], now()->addMinutes(10));
 $customer = Client::factory()->create();
 $other = Client::factory()->create();
+\Illuminate\Support\Facades\Queue::fake();
+$taskOwner = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+$ticket = app(StoreTicket::class)->handle(['client_id' => $customer->id, 'subject' => 'Completion prerequisite fixture'], $taskOwner);
+$ticketTask = app(StoreTask::class)->handle(['title' => 'Requires recorded employee time'], $taskOwner, $ticket);
+$actor->givePermissionTo(Permission::findOrCreate('task.complete', 'web'));
 DB::table('mcp_principals')->insert(['id' => $id, 'user_id' => $actor->id, 'kind' => 'agent', 'personal_access_token_id' => $token->accessToken->id,
     'organization_id' => config('agent-access.organization_id'), 'environment' => 'test', 'expires_at' => now()->addMinutes(10)]);
 foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.context', 'nexum.licenses.context', 'nexum.booking.public_services', 'nexum.assets.create'] as $name) {
@@ -104,5 +111,7 @@ if (getenv('NEXUM_E2E_KEYCLOAK')) {
     file_put_contents($dir.'/employee-bearer', $personal->plainTextToken);
     file_put_contents($dir.'/employee-fixture.json', json_encode(['id' => $employeeId, 'user' => $employee->id], JSON_THROW_ON_ERROR));
 }
-file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id,
+DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id,
+    'tool' => 'nexum.tasks.complete', 'object_id' => $ticketTask->id]);
+file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id, 'ticket_task' => $ticketTask->id,
     'other' => $other->id, 'bookstack_authorities' => $bookStackAuthorities], JSON_THROW_ON_ERROR));

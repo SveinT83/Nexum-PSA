@@ -32,7 +32,8 @@ if (isset($check['paperclip'])) {
         ->where('tool', 'nexum.tasks.create')->where('client_id', $fixture['client'])
         ->where('task_reference', 'PC-E2E-1')->where('correlation_id', $runner['correlation'])->exists();
 }
-if (! $match || ! $receipt || Task::query()->count() !== $expected || DB::table('mcp_operation_receipts')->count() !== $expected) {
+$stillBlocked = Task::query()->whereKey($fixture['ticket_task'])->whereNull('completed_at')->whereDoesntHave('timeEntries')->exists();
+if (! $match || ! $receipt || ! $stillBlocked || Task::query()->count() !== $expected + 1 || DB::table('mcp_operation_receipts')->count() !== $expected) {
     exit(1);
 }
 file_put_contents($dir.'/verified-receipt', $check['receipt']);

@@ -5,6 +5,7 @@ namespace App\Modules\Integration\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Clients\Client;
 use App\Models\Core\User;
+use App\Modules\Economy\Support\EconomyMutex;
 use App\Modules\Email\Services\MailboxAccess;
 use App\Modules\Integration\Support\AgentAccessIdentity;
 use App\Modules\Integration\Support\AgentAssetRecords;
@@ -318,7 +319,7 @@ final class AgentAccessController extends Controller
             return response()->json(AgentTaskTemplates::dispatch($tool, $request, $args, $correlation, $data['task_reference'] ?? null))
                 ->header('Cache-Control', 'no-store');
         }
-        $result = DB::transaction(function () use ($request, $tool, $definition, $args, $data, $correlation): array {
+        $execute = function () use ($request, $tool, $definition, $args, $data, $correlation): array {
             $principal = app(AgentAccessIdentity::class)->require($request, true);
             abort_unless(AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permitted($request, $principal, $definition['permission']), 403);
             $client = isset($args['client_id']) ? (int) $args['client_id'] : null;
@@ -401,7 +402,12 @@ final class AgentAccessController extends Controller
                 'ticket_id' => $ticketId, 'correlation_id' => $correlation, 'task_reference' => $data['task_reference'] ?? null, 'result' => 'success']));
 
             return $result;
-        });
+        };
+
+        // Native time registration takes the Economy lock before locking its Task.
+        $result = $tool === AgentBusinessCommands::REGISTER_TASK_TIME
+            ? app(EconomyMutex::class)->run($execute, advance: false)
+            : DB::transaction($execute);
 
         return response()->json($result)->header('Cache-Control', 'no-store');
     }

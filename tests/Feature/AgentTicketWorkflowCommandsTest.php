@@ -106,22 +106,67 @@ final class AgentTicketWorkflowCommandsTest extends TestCase
         $this->invokeTool('request_workflow_review', $arguments($ticket), $writer)->assertForbidden();
     }
 
-    private function bind(string $organization, int $clientId, array $permissions, array $tools): array
+    public function test_decision_grant_covers_one_ticket_and_still_requires_the_assigned_reviewer(): void
+    {
+        Queue::fake();
+        $organization = (string) Str::uuid();
+        config(['agent-access.organization_id' => $organization, 'agent-access.environment' => 'test']);
+        $client = Client::factory()->create();
+        $owner = User::factory()->create(['status' => User::STATUS_ACTIVE]);
+        $granted = app(StoreTicket::class)->handle(['client_id' => $client->id, 'subject' => 'Granted review fixture', 'owner_id' => $owner->id], $owner);
+        $sibling = app(StoreTicket::class)->handle(['client_id' => $client->id, 'subject' => 'Sibling review fixture', 'owner_id' => $owner->id], $owner);
+        $requester = $this->bind($organization, $client->id, ['ticket.review_request'], ['request_workflow_review']);
+        $decisionTools = ['decide_workflow_review', 'decide_workflow_review_receipt'];
+        $assigned = $this->bind($organization, $client->id, ['ticket.review_senior'], $decisionTools, objectId: $granted->id, employee: true);
+        $colleague = $this->bind($organization, $client->id, ['ticket.review_senior'], $decisionTools, objectId: $granted->id, employee: true);
+        $reviewerId = (int) $assigned['X-Nexum-Expected-User'];
+        $arguments = static fn (Ticket $ticket): array => ['client_id' => $ticket->client_id, 'ticket_id' => $ticket->id,
+            'idempotency_key' => (string) Str::uuid(), 'expected_revision' => AgentTicketCommands::revision($ticket->refresh())];
+        $requestReview = function (Ticket $ticket) use ($arguments, $requester, $reviewerId): int {
+            return $this->invokeTool('request_workflow_review', $arguments($ticket) + ['assigned_reviewer_id' => $reviewerId], $requester)
+                ->assertOk()->json('object_id');
+        };
+        $review = $requestReview($granted);
+        $siblingReview = $requestReview($sibling);
+        $decision = $arguments($granted) + ['review_id' => $review, 'decision' => 'approved'];
+        $siblingDecision = $arguments($sibling) + ['review_id' => $siblingReview, 'decision' => 'approved'];
+
+        $this->invokeTool('decide_workflow_review', $decision, $colleague)->assertUnprocessable()
+            ->assertJsonPath('errors.review.0', 'This review request is assigned to another senior technician.');
+        $this->invokeTool('decide_workflow_review', $siblingDecision, $assigned)->assertForbidden();
+        $this->assertSame('pending', $granted->workflowReviews()->findOrFail($review)->status);
+        $this->assertSame('pending', $sibling->workflowReviews()->findOrFail($siblingReview)->status);
+        $committed = $this->invokeTool('decide_workflow_review', $decision, $assigned)->assertOk()
+            ->assertJsonPath('object_id', $review)->json();
+        $record = $granted->workflowReviews()->findOrFail($review);
+        $this->assertSame('approved', $record->status);
+        $this->assertSame($reviewerId, (int) $record->reviewed_by);
+        $this->assertSame('pending', $sibling->workflowReviews()->findOrFail($siblingReview)->status);
+
+        $receipt = ['client_id' => $client->id, 'idempotency_key' => $decision['idempotency_key']];
+        $this->invokeTool('decide_workflow_review_receipt', $receipt, $assigned)->assertForbidden();
+        $this->invokeTool('decide_workflow_review_receipt', $receipt + ['scope_id' => $sibling->id], $assigned)->assertForbidden();
+        $this->invokeTool('decide_workflow_review_receipt', $receipt + ['scope_id' => $granted->id], $assigned)->assertOk()->assertExactJson($committed);
+    }
+
+    private function bind(string $organization, int $clientId, array $permissions, array $tools, int $objectId = 0, bool $employee = false): array
     {
         $principal = (string) Str::uuid();
-        $actor = User::factory()->create(['is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$principal, 'status' => User::STATUS_DISABLED]);
+        $kind = $employee ? 'employee' : 'agent';
+        $actor = User::factory()->create(['is_system_actor' => ! $employee, 'system_actor_key' => $employee ? null : 'agentkontoret:'.$principal,
+            'status' => $employee ? User::STATUS_ACTIVE : User::STATUS_DISABLED]);
         foreach ($permissions as $permission) {
             $actor->givePermissionTo(Permission::findOrCreate($permission, 'web'));
         }
         $token = $actor->createToken('Agent workflow fixture', ['nexum.mcp.use'], now()->addHour());
-        DB::table('mcp_principals')->insert(['id' => $principal, 'user_id' => $actor->id, 'kind' => 'agent', 'environment' => 'test',
+        DB::table('mcp_principals')->insert(['id' => $principal, 'user_id' => $actor->id, 'kind' => $kind, 'environment' => 'test',
             'organization_id' => $organization, 'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
         foreach ($tools as $tool) {
-            DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $clientId, 'tool' => 'nexum.tickets.'.$tool]);
+            DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $clientId, 'tool' => 'nexum.tickets.'.$tool, 'object_id' => $objectId]);
         }
 
         return ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Principal' => $principal,
-            'X-Nexum-Expected-Kind' => 'agent', 'X-Nexum-Expected-User' => (string) $actor->id];
+            'X-Nexum-Expected-Kind' => $kind, 'X-Nexum-Expected-User' => (string) $actor->id];
     }
 
     private function invokeTool(string $tool, array $arguments, array $headers): \Illuminate\Testing\TestResponse
