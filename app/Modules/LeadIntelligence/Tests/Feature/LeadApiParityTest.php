@@ -283,6 +283,10 @@ class LeadApiParityTest extends TestCase
             $this->artisan('l5-swagger:generate')->assertExitCode(0);
             $document = json_decode(file_get_contents($directory.'/api-docs.json'), true, 512, JSON_THROW_ON_ERROR);
             $runtime = [];
+            $scheme = $document['components']['securitySchemes']['bearerAuth'];
+            $this->assertSame('http', $scheme['type']);
+            $this->assertSame('bearer', $scheme['scheme']);
+            $this->assertSame('Sanctum', $scheme['bearerFormat']);
             $declared = [];
             foreach (Route::getRoutes() as $route) {
                 if (! str_starts_with($route->uri(), 'api/') || ! str_contains($route->getActionName(), 'Modules\\LeadIntelligence\\')) {
@@ -296,7 +300,7 @@ class LeadApiParityTest extends TestCase
                 foreach ($operations as $method => $operation) {
                     if (in_array('Lead Intelligence', $operation['tags'] ?? [], true)) {
                         $declared[] = strtoupper($method).' '.$path;
-                        $this->assertSame([['sanctum' => []]], $operation['security']);
+                        $this->assertSame([['bearerAuth' => []]], $operation['security']);
                         $this->assertArrayHasKey('$ref', $operation['responses'][array_key_first($operation['responses'])]['content']['application/json']['schema']);
                     }
                 }

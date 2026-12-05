@@ -8,13 +8,11 @@ use App\Modules\Commercial\Actions\CalculateClientTimebankBalances;
 use App\Modules\Commercial\Actions\ContractItemWorkflow;
 use App\Modules\Commercial\Actions\TimebankCorrectionWorkflow;
 use App\Modules\Commercial\Controllers\Api\V1\TimebankCorrectionController;
-use App\Modules\Commercial\Models\CommercialDeliveryAttempt;
 use App\Modules\Commercial\Models\Contracts\ClientContractTimeConsumption;
 use App\Modules\Commercial\Models\Contracts\ContractItem;
 use App\Modules\Commercial\Models\Contracts\Contracts;
 use App\Modules\Commercial\Models\Services\Services;
 use App\Modules\Commercial\Models\TimebankCorrection;
-use App\Modules\Commercial\Services\CommercialDelivery;
 use App\Modules\Commercial\Support\ClientTimebankQuickPolicy;
 use App\Modules\Commercial\Support\CommercialRevision;
 use App\Modules\Commercial\Support\ContractTermSnapshotReadiness;
@@ -54,10 +52,6 @@ final class AgentCommercialRecords
                 'description' => 'Read the native customer-facing defaults for one Service on a granted editable contract.',
                 'fields' => $contract + ['service_id' => 'id'],
             ],
-            'nexum.contracts.delivery' => $base + [
-                'description' => 'Read the authenticated actor’s delivery status for a granted contract. Provider acceptance does not confirm inbox delivery.',
-                'fields' => $contract + ['delivery_id' => 'uuid'],
-            ],
             'nexum.timebank.balance' => ['permission' => 'client.view', 'pack' => 'commercial',
                 'description' => 'Read native timebank balances for a granted customer and date. Follow next_offset for additional contract lines.',
                 'fields' => ['client_id' => 'id', 'work_date' => 'date?', 'offset' => 'cursor?', 'limit' => 'limit?']],
@@ -89,7 +83,6 @@ final class AgentCommercialRecords
             'nexum.contracts.pricing' => [$contract.'/pricing', 'Native totals and revision; internal editor profit/cost summaries are excluded.'],
             'nexum.contracts.terms_status' => [$contract.'/terms', 'Returns snapshot presence and readiness, without snapshot text or generated terms.'],
             'nexum.contracts.item_defaults' => [$contract.'/item-defaults', 'Returns the native customer-facing fields without cost, snapshot, provider or rate details.'],
-            'nexum.contracts.delivery' => [$contract.'/deliveries/{delivery}', 'Actor-owned delivery status without provider identifiers, preview hashes or recipients.'],
             'nexum.timebank.balance' => [$timebank, 'Paginated balance and revision; omits policy, rates and consumption details.'],
             'nexum.timebank.consumption' => [$timebank.'/consumptions/{consumption}', 'Returns source and reversal metadata without employee identity, notes or price details.'],
             'nexum.timebank.history' => [$timebank.'/history', 'Employee history with native source visibility and bounded pagination; omits reasons and detailed results.'],
@@ -148,7 +141,6 @@ final class AgentCommercialRecords
                     static fn (string $field): bool => filled($contract->{$field}), BuildContractTermSnapshots::SNAPSHOT_FIELDS)),
             ],
             'nexum.contracts.item_defaults' => ['item' => self::itemDefaults($contract, (int) $args['service_id'])],
-            'nexum.contracts.delivery' => ['delivery' => self::delivery($contract, $args['delivery_id'], (int) $request->user()->id)],
         };
     }
 
@@ -157,18 +149,6 @@ final class AgentCommercialRecords
         Services::query()->findOrFail($service);
 
         return Arr::only((new ContractItemWorkflow($contract))->defaults($service), ['service_id', ...self::LINE_FIELDS]);
-    }
-
-    private static function delivery(Contracts $contract, string $id, int $actor): array
-    {
-        $delivery = CommercialDeliveryAttempt::query()
-            ->where('client_id', $contract->client_id)
-            ->where('contract_id', $contract->id)
-            ->where('actor_id', $actor)
-            ->findOrFail($id);
-
-        return Arr::only(app(CommercialDelivery::class)->projection($delivery), ['id', 'kind', 'state', 'expires_at', 'started_at', 'finished_at',
-            'inbox_delivery_confirmed', 'provider_submission_confirmed', 'recovery_allowed', 'needs_reconciliation']);
     }
 
     private static function balance(Client $client, array $args): array

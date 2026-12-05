@@ -22,6 +22,19 @@ final class AgentAccessIdentity
             ->whereIn('object_id', $object === null ? [0] : [0, $object])->exists();
     }
 
+    public static function organizationGrants(stdClass $principal): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('mcp_organization_tool_grants')->where('principal_id', $principal->id)
+            ->where('user_id', $principal->user_id)->where('principal_kind', $principal->kind)->where('organization_id', $principal->organization_id)
+            ->where('environment', $principal->environment)->where('department', $principal->department)
+            ->where('expires_at', '>', now());
+    }
+
+    public static function allowsOrganizationTool(stdClass $principal, string $name): bool
+    {
+        return self::organizationGrants($principal)->where('tool', $name)->exists();
+    }
+
     public function require(Request $request, bool $lock = false, bool $management = false): stdClass
     {
         $actor = $request->user();

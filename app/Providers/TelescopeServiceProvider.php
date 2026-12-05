@@ -127,8 +127,10 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         ]);
 
         Telescope::hideRequestHeaders([
+            'authorization',
             'cookie',
             'x-csrf-token',
+            'x-nexum-native-bearer',
             'x-xsrf-token',
         ]);
     }

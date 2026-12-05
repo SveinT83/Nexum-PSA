@@ -18,10 +18,23 @@ class ExecuteClientCommand
     {
         $portal = $request->attributes->get('customerPortalContext');
         $token = $request->user()?->currentAccessToken();
+        if ($portal === null && isset($token->id)) {
+            return self::staffActorKey($request->user()->id, $token->id);
+        }
         $identity = [$request->user()?->id, $token?->id ?? 'session',
             $portal?->account->id, $portal?->membership->id, $portal?->client->id];
 
         return hash('sha256', json_encode($identity, JSON_THROW_ON_ERROR));
+    }
+
+    public static function staffActorKey(int|string $user, int|string $token): string
+    {
+        return hash('sha256', json_encode([$user, $token, null, null, null], JSON_THROW_ON_ERROR));
+    }
+
+    public static function requestHash(string $method, string $path, array $body, ?string $revision): string
+    {
+        return hash('sha256', json_encode(CommercialRevision::stable([$method, $path, $body, $revision]), JSON_THROW_ON_ERROR));
     }
 
     public function handle(Request $request, callable $authorize, callable $apply, bool $required = true, bool $external = false): array
@@ -42,7 +55,7 @@ class ExecuteClientCommand
             return $apply() + ['operation_id' => null, 'replayed' => false];
         }
         abort_unless(Schema::hasTable('client_api_commands'), 503, 'Apply the Client command migration before using command keys.');
-        $hash = hash('sha256', json_encode(CommercialRevision::stable([$request->method(), $request->path(), $request->all(), $request->header('If-Match')]), JSON_THROW_ON_ERROR));
+        $hash = self::requestHash($request->method(), $request->path(), $request->all(), $request->header('If-Match'));
         $claim = function () use ($request, $authorize, $apply, $key, $hash, $external) {
             DB::table('client_api_mutex')->where('id', 1)->lockForUpdate()->firstOrFail();
             $authorize();

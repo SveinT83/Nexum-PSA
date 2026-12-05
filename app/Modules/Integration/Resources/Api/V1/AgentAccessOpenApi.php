@@ -11,6 +11,8 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(schema: 'AgentAccessTool', type: 'object', required: ['name', 'description', 'inputSchema', 'annotations'], properties: [
     new OA\Property(property: 'name', type: 'string'),
     new OA\Property(property: 'description', type: 'string'),
+    new OA\Property(property: 'scope', type: 'string', enum: ['customer', 'organization']),
+    new OA\Property(property: 'nativeAuthorization', type: 'boolean', description: 'Requires a separately scoped native Nexum bearer for this same identity.'),
     new OA\Property(property: 'inputSchema', type: 'object', description: 'JSON Schema for the named tool'),
     new OA\Property(property: 'annotations', type: 'object', required: ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'], additionalProperties: new OA\AdditionalProperties(type: 'boolean')),
 ])]
@@ -21,7 +23,9 @@ use OpenApi\Attributes as OA;
 ])]
 #[OA\Schema(schema: 'AgentAccessPackageTool', type: 'object', required: ['name', 'permission'], properties: [
     new OA\Property(property: 'name', type: 'string'),
-    new OA\Property(property: 'permission', type: 'string'),
+    new OA\Property(property: 'permission', type: 'string', nullable: true, description: 'Route-level permission, when configured. Native Report discovery checks per-report visibility.'),
+    new OA\Property(property: 'additional_permissions', type: 'array', items: new OA\Items(type: 'string')),
+    new OA\Property(property: 'scope', type: 'string', enum: ['customer', 'organization']),
 ])]
 #[OA\Schema(schema: 'AgentAccessPackages', type: 'object', required: ['packages'], properties: [
     new OA\Property(property: 'packages', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'array', items: new OA\Items(ref: '#/components/schemas/AgentAccessPackageTool'))),
@@ -35,6 +39,13 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'tool_name', type: 'string', maxLength: 120, description: 'Required when object_id is supplied'),
     new OA\Property(property: 'object_id', type: 'integer', minimum: 1),
 ], additionalProperties: false)]
+#[OA\Schema(schema: 'AgentAccessOrganizationRequestInput', type: 'object', required: ['request_id', 'target_id', 'tool_name', 'operation'], properties: [
+    new OA\Property(property: 'request_id', type: 'string', format: 'uuid'),
+    new OA\Property(property: 'target_id', type: 'string', format: 'uuid'),
+    new OA\Property(property: 'tool_name', type: 'string', maxLength: 120),
+    new OA\Property(property: 'operation', type: 'string', enum: ['grant', 'revoke']),
+    new OA\Property(property: 'grant_expires_at', type: 'string', format: 'date-time', description: 'Optional bound for a grant. The target identity expiry is the maximum.'),
+], additionalProperties: false)]
 #[OA\Schema(schema: 'AgentAccessRequestRecord', type: 'object', required: ['id', 'requester_id', 'target_id', 'operation', 'status', 'tools'], properties: [
     new OA\Property(property: 'id', type: 'string', format: 'uuid'),
     new OA\Property(property: 'requester_id', type: 'string', format: 'uuid'),
@@ -42,6 +53,11 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'approver_id', type: 'string', format: 'uuid', nullable: true),
     new OA\Property(property: 'executor_id', type: 'string', format: 'uuid', nullable: true),
     new OA\Property(property: 'client_id', type: 'integer', nullable: true),
+    new OA\Property(property: 'scope', type: 'string', enum: ['customer', 'organization']),
+    new OA\Property(property: 'organization_id', type: 'string', format: 'uuid', nullable: true),
+    new OA\Property(property: 'environment', type: 'string', nullable: true),
+    new OA\Property(property: 'target_tool', type: 'string', nullable: true),
+    new OA\Property(property: 'grant_expires_at', type: 'string', nullable: true),
     new OA\Property(property: 'operation', type: 'string', enum: ['grant', 'revoke', 'deactivate']),
     new OA\Property(property: 'status', type: 'string'),
     new OA\Property(property: 'tools', type: 'array', items: new OA\Items(type: 'string')),
@@ -66,6 +82,7 @@ final class AgentAccessOpenApi
         path: '/api/v1/agent-access/catalogue', operationId: 'agentAccessCatalogue', summary: 'List the effective named tools, schemas and native identity',
         security: [['bearerAuth' => []]], tags: ['Agent Access'],
         parameters: [
+            new OA\Parameter(name: 'X-Nexum-Native-Bearer', in: 'header', required: false, description: 'Adapter-managed native bearer for tools requiring native API authorization.', schema: new OA\Schema(type: 'string', writeOnly: true)),
             new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
             new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
@@ -126,6 +143,30 @@ final class AgentAccessOpenApi
     )]
     public function requestGrant(): void {}
 
+    #[OA\Post(
+        path: '/api/v1/agent-access/organization-requests', operationId: 'agentAccessOrganizationGrant',
+        summary: 'Propose an organization-wide grant or revocation for one named tool',
+        description: 'The server derives organization and environment from the authenticated binding. Approval and provisioning use the request UUID.',
+        security: [['bearerAuth' => []]], tags: ['Agent Access'],
+        parameters: [
+            new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessOrganizationRequestInput')),
+        responses: [
+            new OA\Response(response: 200, description: 'Request recorded', content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessRequestRecord')),
+            new OA\Response(response: 401, description: 'Bearer authentication required'),
+            new OA\Response(response: 403, description: 'Identity or request authority denied'),
+            new OA\Response(response: 404, description: 'Target unavailable in this organization and environment'),
+            new OA\Response(response: 409, description: 'Request UUID conflicts with the recorded request'),
+            new OA\Response(response: 422, description: 'Invalid tool, expiry or input'),
+            new OA\Response(response: 429, description: 'Rate limited'),
+            new OA\Response(response: 503, description: 'Binding or dependency unavailable'),
+        ],
+    )]
+    public function requestOrganizationGrant(): void {}
+
     #[OA\Get(
         path: '/api/v1/agent-access/requests/{id}', operationId: 'agentAccessRequestStatus', summary: 'Read a request visible to the authenticated identity',
         security: [['bearerAuth' => []]], tags: ['Agent Access'],
@@ -175,6 +216,7 @@ final class AgentAccessOpenApi
         path: '/api/v1/agent-access/tools/{tool}', operationId: 'agentAccessExecute', summary: 'Execute one named operation from the current catalogue using its declared arguments',
         security: [['bearerAuth' => []]], tags: ['Agent Access'],
         parameters: [
+            new OA\Parameter(name: 'X-Nexum-Native-Bearer', in: 'header', required: false, description: 'Required when the selected tool declares nativeAuthorization.', schema: new OA\Schema(type: 'string', writeOnly: true)),
             new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
             new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),

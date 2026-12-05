@@ -171,7 +171,7 @@ final class AgentKnowledgeArticles
         return ['article_id' => $revision->article_id, 'revision_id' => $revision->id, 'revision_state' => $revision->state];
     }
 
-    private static function articles(int $client): Builder
+    public static function articles(int $client): Builder
     {
         return Article::query()->where('client_scope_id', $client)->where('visibility', 'client-wide')
             ->where(fn (Builder $article) => $article->whereNull('published_revision_id')

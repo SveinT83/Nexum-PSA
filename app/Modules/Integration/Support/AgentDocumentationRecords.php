@@ -184,7 +184,7 @@ final class AgentDocumentationRecords
             'portal_visible' => $saved->isPortalVisible(), 'revision' => self::revision($saved)];
     }
 
-    private static function documents(int $client): Builder
+    public static function documents(int $client): Builder
     {
         return Documentation::query()->where('client_id', $client)
             ->whereHas('workContext', fn (Builder $context) => $context->where('type', 'client')->where('client_id', $client))
