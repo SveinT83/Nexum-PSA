@@ -187,7 +187,7 @@ for (const route of routes) {
     const key = header ? input(header.schema) : {type: "string"};
     if (key.type !== "string") throw new Error("Unreviewed idempotency key type for " + tool);
     const {type, minLength = 8, maxLength = 128, ...constraints} = key;
-    schema.properties.idempotency_key = {type, minLength: Math.max(8, minLength), maxLength: Math.min(128, maxLength),
+    schema.properties.idempotency_key = {type, minLength: Math.max(8, minLength), maxLength: Math.min(1024, maxLength),
       ...constraints, description: "Stable key for one intended operation. Reuse it on retry."};
     schema.required.push("idempotency_key");
   }

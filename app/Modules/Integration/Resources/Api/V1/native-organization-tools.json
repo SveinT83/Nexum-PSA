@@ -181,7 +181,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -189,6 +189,1225 @@
         "body",
         "idempotency_key"
       ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.context.get": {
+    "method": "GET",
+    "path": "/api/v1/booking/context",
+    "routeName": "api.v1.booking.context",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@context",
+    "permission": "booking.view|booking.manage|booking.request_review",
+    "nativeAbilities": [
+      "booking.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA01",
+    "description": "Defaults, constraints and native service/user options",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "capability",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "setting_slug",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "capability": {
+                "scalar": true
+              },
+              "api_staff_writes_enabled": {
+                "scalar": true
+              },
+              "request_statuses": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "defaults": {
+                "fields": {
+                  "status": {
+                    "scalar": true
+                  },
+                  "booking_mode": {
+                    "scalar": true
+                  },
+                  "technician_routing_mode": {
+                    "scalar": true
+                  },
+                  "working_hours_source": {
+                    "scalar": true
+                  },
+                  "duration_minutes": {
+                    "scalar": true
+                  },
+                  "slot_step_minutes": {
+                    "scalar": true
+                  },
+                  "min_notice_hours": {
+                    "scalar": true
+                  },
+                  "horizon_days": {
+                    "scalar": true
+                  },
+                  "allow_new_clients": {
+                    "scalar": true
+                  },
+                  "spam_honeypot_field": {
+                    "scalar": true
+                  }
+                }
+              },
+              "services": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "users": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "email": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "constraints": {
+                "fields": {
+                  "statuses": {
+                    "list": {
+                      "scalar": true
+                    }
+                  },
+                  "routing_modes": {
+                    "list": {
+                      "scalar": true
+                    }
+                  },
+                  "hours_sources": {
+                    "list": {
+                      "scalar": true
+                    }
+                  },
+                  "duration_min": {
+                    "scalar": true
+                  },
+                  "duration_max": {
+                    "scalar": true
+                  },
+                  "notice_min": {
+                    "scalar": true
+                  },
+                  "notice_max": {
+                    "scalar": true
+                  },
+                  "horizon_min": {
+                    "scalar": true
+                  },
+                  "horizon_max": {
+                    "scalar": true
+                  },
+                  "slot_steps": {
+                    "list": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "capability": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "configuration",
+                "review"
+              ]
+            },
+            "setting_slug": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.settings.get": {
+    "method": "GET",
+    "path": "/api/v1/booking/settings",
+    "routeName": "api.v1.booking.settings",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@settings",
+    "permission": "booking.view",
+    "nativeAbilities": [
+      "booking.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA03",
+    "description": "Bounded settings and request counts",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "per_page",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "items": {
+                "list": {
+                  "fields": {
+                    "status": {
+                      "scalar": true
+                    },
+                    "slug": {
+                      "scalar": true
+                    },
+                    "public_name": {
+                      "scalar": true
+                    },
+                    "public_description": {
+                      "scalar": true
+                    },
+                    "technician_routing_mode": {
+                      "scalar": true
+                    },
+                    "working_hours_source": {
+                      "scalar": true
+                    },
+                    "opening_window_start": {
+                      "scalar": true
+                    },
+                    "opening_window_end": {
+                      "scalar": true
+                    },
+                    "location": {
+                      "scalar": true
+                    },
+                    "instructions": {
+                      "scalar": true
+                    },
+                    "spam_honeypot_field": {
+                      "scalar": true
+                    },
+                    "id": {
+                      "scalar": true
+                    },
+                    "duration_minutes": {
+                      "scalar": true
+                    },
+                    "slot_step_minutes": {
+                      "scalar": true
+                    },
+                    "min_notice_hours": {
+                      "scalar": true
+                    },
+                    "horizon_days": {
+                      "scalar": true
+                    },
+                    "requests_count": {
+                      "scalar": true
+                    },
+                    "service_id": {
+                      "scalar": true
+                    },
+                    "assigned_user_id": {
+                      "scalar": true
+                    },
+                    "eligible_user_ids": {
+                      "list": {
+                        "scalar": true
+                      }
+                    },
+                    "revision": {
+                      "scalar": true
+                    },
+                    "booking_mode": {
+                      "scalar": true
+                    },
+                    "allow_new_clients": {
+                      "scalar": true
+                    },
+                    "is_bookable": {
+                      "scalar": true
+                    },
+                    "service_name": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.saveSetting.post": {
+    "method": "POST",
+    "path": "/api/v1/booking/settings",
+    "routeName": "api.v1.booking.saveSetting",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@saveSetting",
+    "permission": "booking.manage",
+    "nativeAbilities": [
+      "booking.settings.write"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA05",
+    "description": "Create all supported fields and eligible pool",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "201": {
+        "fields": {
+          "data": {
+            "fields": {
+              "status": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "public_name": {
+                "scalar": true
+              },
+              "public_description": {
+                "scalar": true
+              },
+              "technician_routing_mode": {
+                "scalar": true
+              },
+              "working_hours_source": {
+                "scalar": true
+              },
+              "opening_window_start": {
+                "scalar": true
+              },
+              "opening_window_end": {
+                "scalar": true
+              },
+              "location": {
+                "scalar": true
+              },
+              "instructions": {
+                "scalar": true
+              },
+              "spam_honeypot_field": {
+                "scalar": true
+              },
+              "id": {
+                "scalar": true
+              },
+              "duration_minutes": {
+                "scalar": true
+              },
+              "slot_step_minutes": {
+                "scalar": true
+              },
+              "min_notice_hours": {
+                "scalar": true
+              },
+              "horizon_days": {
+                "scalar": true
+              },
+              "requests_count": {
+                "scalar": true
+              },
+              "service_id": {
+                "scalar": true
+              },
+              "assigned_user_id": {
+                "scalar": true
+              },
+              "eligible_user_ids": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "revision": {
+                "scalar": true
+              },
+              "booking_mode": {
+                "scalar": true
+              },
+              "allow_new_clients": {
+                "scalar": true
+              },
+              "is_bookable": {
+                "scalar": true
+              },
+              "service_name": {
+                "scalar": true
+              }
+            }
+          },
+          "command_id": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "maxLength": 120
+            },
+            "public_name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "public_description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "location": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "instructions": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "spam_honeypot_field": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "service_id": {
+              "type": "integer"
+            },
+            "assigned_user_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "eligible_user_ids": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "active",
+                "archived"
+              ]
+            },
+            "technician_routing_mode": {
+              "type": "string",
+              "enum": [
+                "fixed",
+                "automatic",
+                "customer_choice"
+              ]
+            },
+            "working_hours_source": {
+              "type": "string",
+              "enum": [
+                "company",
+                "technician"
+              ]
+            },
+            "duration_minutes": {
+              "type": "integer",
+              "maximum": 480,
+              "minimum": 15
+            },
+            "slot_step_minutes": {
+              "type": "integer",
+              "enum": [
+                15,
+                30,
+                60
+              ]
+            },
+            "min_notice_hours": {
+              "type": "integer",
+              "maximum": 720,
+              "minimum": 0
+            },
+            "horizon_days": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1
+            },
+            "opening_window_start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|15|30|45)$"
+            },
+            "opening_window_end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|15|30|45)$"
+            }
+          },
+          "required": [
+            "service_id",
+            "public_name",
+            "status",
+            "technician_routing_mode",
+            "working_hours_source",
+            "duration_minutes",
+            "slot_step_minutes",
+            "min_notice_hours",
+            "horizon_days"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.setting.get": {
+    "method": "GET",
+    "path": "/api/v1/booking/settings/{setting}",
+    "routeName": "api.v1.booking.setting",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@setting",
+    "permission": "booking.manage",
+    "nativeAbilities": [
+      "booking.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA04",
+    "description": "Exact setting/edit context",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "setting",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "status": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "public_name": {
+                "scalar": true
+              },
+              "public_description": {
+                "scalar": true
+              },
+              "technician_routing_mode": {
+                "scalar": true
+              },
+              "working_hours_source": {
+                "scalar": true
+              },
+              "opening_window_start": {
+                "scalar": true
+              },
+              "opening_window_end": {
+                "scalar": true
+              },
+              "location": {
+                "scalar": true
+              },
+              "instructions": {
+                "scalar": true
+              },
+              "spam_honeypot_field": {
+                "scalar": true
+              },
+              "id": {
+                "scalar": true
+              },
+              "duration_minutes": {
+                "scalar": true
+              },
+              "slot_step_minutes": {
+                "scalar": true
+              },
+              "min_notice_hours": {
+                "scalar": true
+              },
+              "horizon_days": {
+                "scalar": true
+              },
+              "requests_count": {
+                "scalar": true
+              },
+              "service_id": {
+                "scalar": true
+              },
+              "assigned_user_id": {
+                "scalar": true
+              },
+              "eligible_user_ids": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "revision": {
+                "scalar": true
+              },
+              "booking_mode": {
+                "scalar": true
+              },
+              "allow_new_clients": {
+                "scalar": true
+              },
+              "is_bookable": {
+                "scalar": true
+              },
+              "service_name": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "setting": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "setting"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.updateSetting.put": {
+    "method": "PUT",
+    "path": "/api/v1/booking/settings/{setting}",
+    "routeName": "api.v1.booking.updateSetting",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@updateSetting",
+    "permission": "booking.manage",
+    "nativeAbilities": [
+      "booking.settings.write"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA06",
+    "description": "Update setting/pool with current-state precondition",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "setting",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "status": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "public_name": {
+                "scalar": true
+              },
+              "public_description": {
+                "scalar": true
+              },
+              "technician_routing_mode": {
+                "scalar": true
+              },
+              "working_hours_source": {
+                "scalar": true
+              },
+              "opening_window_start": {
+                "scalar": true
+              },
+              "opening_window_end": {
+                "scalar": true
+              },
+              "location": {
+                "scalar": true
+              },
+              "instructions": {
+                "scalar": true
+              },
+              "spam_honeypot_field": {
+                "scalar": true
+              },
+              "id": {
+                "scalar": true
+              },
+              "duration_minutes": {
+                "scalar": true
+              },
+              "slot_step_minutes": {
+                "scalar": true
+              },
+              "min_notice_hours": {
+                "scalar": true
+              },
+              "horizon_days": {
+                "scalar": true
+              },
+              "requests_count": {
+                "scalar": true
+              },
+              "service_id": {
+                "scalar": true
+              },
+              "assigned_user_id": {
+                "scalar": true
+              },
+              "eligible_user_ids": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "revision": {
+                "scalar": true
+              },
+              "booking_mode": {
+                "scalar": true
+              },
+              "allow_new_clients": {
+                "scalar": true
+              },
+              "is_bookable": {
+                "scalar": true
+              },
+              "service_name": {
+                "scalar": true
+              }
+            }
+          },
+          "command_id": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "setting": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "setting"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "slug": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "maxLength": 120
+            },
+            "public_name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "public_description": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "location": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "instructions": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "spam_honeypot_field": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 80
+            },
+            "service_id": {
+              "type": "integer"
+            },
+            "assigned_user_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "eligible_user_ids": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "active",
+                "archived"
+              ]
+            },
+            "technician_routing_mode": {
+              "type": "string",
+              "enum": [
+                "fixed",
+                "automatic",
+                "customer_choice"
+              ]
+            },
+            "working_hours_source": {
+              "type": "string",
+              "enum": [
+                "company",
+                "technician"
+              ]
+            },
+            "duration_minutes": {
+              "type": "integer",
+              "maximum": 480,
+              "minimum": 15
+            },
+            "slot_step_minutes": {
+              "type": "integer",
+              "enum": [
+                15,
+                30,
+                60
+              ]
+            },
+            "min_notice_hours": {
+              "type": "integer",
+              "maximum": 720,
+              "minimum": 0
+            },
+            "horizon_days": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1
+            },
+            "opening_window_start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|15|30|45)$"
+            },
+            "opening_window_end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^(?:[01][0-9]|2[0-3]):(?:00|15|30|45)$"
+            },
+            "expected_revision": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 64
+            }
+          },
+          "required": [
+            "service_id",
+            "public_name",
+            "status",
+            "technician_routing_mode",
+            "working_hours_source",
+            "duration_minutes",
+            "slot_step_minutes",
+            "min_notice_hours",
+            "horizon_days",
+            "expected_revision"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.toggle.post": {
+    "method": "POST",
+    "path": "/api/v1/booking/settings/{setting}/toggle",
+    "routeName": "api.v1.booking.toggle",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@toggle",
+    "permission": "booking.manage",
+    "nativeAbilities": [
+      "booking.settings.write"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA07",
+    "description": "Native toggle with current-state precondition",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "setting",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "status": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "public_name": {
+                "scalar": true
+              },
+              "public_description": {
+                "scalar": true
+              },
+              "technician_routing_mode": {
+                "scalar": true
+              },
+              "working_hours_source": {
+                "scalar": true
+              },
+              "opening_window_start": {
+                "scalar": true
+              },
+              "opening_window_end": {
+                "scalar": true
+              },
+              "location": {
+                "scalar": true
+              },
+              "instructions": {
+                "scalar": true
+              },
+              "spam_honeypot_field": {
+                "scalar": true
+              },
+              "id": {
+                "scalar": true
+              },
+              "duration_minutes": {
+                "scalar": true
+              },
+              "slot_step_minutes": {
+                "scalar": true
+              },
+              "min_notice_hours": {
+                "scalar": true
+              },
+              "horizon_days": {
+                "scalar": true
+              },
+              "requests_count": {
+                "scalar": true
+              },
+              "service_id": {
+                "scalar": true
+              },
+              "assigned_user_id": {
+                "scalar": true
+              },
+              "eligible_user_ids": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "revision": {
+                "scalar": true
+              },
+              "booking_mode": {
+                "scalar": true
+              },
+              "allow_new_clients": {
+                "scalar": true
+              },
+              "is_bookable": {
+                "scalar": true
+              },
+              "service_name": {
+                "scalar": true
+              }
+            }
+          },
+          "command_id": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "setting": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "setting"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "expected_revision": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 64
+            }
+          },
+          "required": [
+            "expected_revision"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 200,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.booking.summary.get": {
+    "method": "GET",
+    "path": "/api/v1/booking/summary",
+    "routeName": "api.v1.booking.summary",
+    "action": "App\\Modules\\Booking\\Controllers\\Api\\V1\\BookingController@summary",
+    "permission": "booking.view",
+    "nativeAbilities": [
+      "booking.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "bookingA02",
+    "description": "Current open-request and overview counts",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "open_request_count": {
+                "scalar": true
+              },
+              "settings_count": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
       "additionalProperties": false
     }
   },
@@ -1038,7 +2257,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -1428,7 +2647,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -1727,7 +2946,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -1911,7 +3130,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -2477,7 +3696,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -2845,7 +4064,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -2973,7 +4192,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -3553,7 +4772,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -3889,7 +5108,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -4941,7 +6160,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -5302,7 +6521,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -5428,7 +6647,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -6487,7 +7706,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -7151,7 +8370,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -7507,7 +8726,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -7644,7 +8863,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -8014,7 +9233,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -8644,7 +9863,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -8871,7 +10090,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -9181,7 +10400,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -9571,7 +10790,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -9894,7 +11113,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -10081,7 +11300,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -10447,7 +11666,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -11080,7 +12299,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -11319,7 +12538,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -11578,7 +12797,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -11968,7 +13187,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -12252,7 +13471,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -12427,7 +13646,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -13202,7 +14421,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -13573,7 +14792,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -13943,7 +15162,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -14410,7 +15629,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -15628,7 +16847,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -15938,7 +17157,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -16132,7 +17351,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -16755,7 +17974,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -16986,6 +18205,321 @@
           },
           "required": [
             "segment"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.notifications.channels.index.get": {
+    "method": "GET",
+    "path": "/api/v1/notifications/channels",
+    "routeName": "api.v1.notifications.channels.index",
+    "action": "App\\Modules\\Notification\\Controllers\\Api\\V1\\NotificationAdministrationController@index",
+    "permission": "notification.manage_channels",
+    "nativeAbilities": [
+      "notifications.channels.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "notificationApi11",
+    "description": "notifications.channels.index",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "id": {
+                  "scalar": true
+                },
+                "name": {
+                  "scalar": true
+                },
+                "label": {
+                  "scalar": true
+                },
+                "driver": {
+                  "scalar": true
+                },
+                "is_enabled": {
+                  "scalar": true
+                },
+                "config": {
+                  "fields": {
+                    "provider": {
+                      "scalar": true
+                    },
+                    "sender_name": {
+                      "scalar": true
+                    },
+                    "default_country_code": {
+                      "scalar": true
+                    },
+                    "nextcloud_connection_id": {
+                      "scalar": true
+                    },
+                    "talk_destination_id": {
+                      "scalar": true
+                    },
+                    "talk_delivery_mode": {
+                      "scalar": true
+                    }
+                  }
+                },
+                "webhook_configured": {
+                  "scalar": true
+                },
+                "base_url_configured": {
+                  "scalar": true
+                },
+                "last_tested_at": {
+                  "scalar": true
+                },
+                "last_test_recorded": {
+                  "scalar": true
+                },
+                "etag": {
+                  "scalar": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.notifications.channels.show.get": {
+    "method": "GET",
+    "path": "/api/v1/notifications/channels/{channel}",
+    "routeName": "api.v1.notifications.channels.show",
+    "action": "App\\Modules\\Notification\\Controllers\\Api\\V1\\NotificationAdministrationController@show",
+    "permission": "notification.manage_channels",
+    "nativeAbilities": [
+      "notifications.channels.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "notificationApi13",
+    "description": "notifications.channels.show",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "channel",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "label": {
+                "scalar": true
+              },
+              "driver": {
+                "scalar": true
+              },
+              "is_enabled": {
+                "scalar": true
+              },
+              "config": {
+                "fields": {
+                  "provider": {
+                    "scalar": true
+                  },
+                  "sender_name": {
+                    "scalar": true
+                  },
+                  "default_country_code": {
+                    "scalar": true
+                  },
+                  "nextcloud_connection_id": {
+                    "scalar": true
+                  },
+                  "talk_destination_id": {
+                    "scalar": true
+                  },
+                  "talk_delivery_mode": {
+                    "scalar": true
+                  }
+                }
+              },
+              "webhook_configured": {
+                "scalar": true
+              },
+              "base_url_configured": {
+                "scalar": true
+              },
+              "last_tested_at": {
+                "scalar": true
+              },
+              "last_test_recorded": {
+                "scalar": true
+              },
+              "etag": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "channel"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.notifications.channels.context.get": {
+    "method": "GET",
+    "path": "/api/v1/notifications/channels/{channel}/context",
+    "routeName": "api.v1.notifications.channels.context",
+    "action": "App\\Modules\\Notification\\Controllers\\Api\\V1\\NotificationAdministrationController@context",
+    "permission": "notification.manage_channels",
+    "nativeAbilities": [
+      "notifications.channels.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "notificationApi12",
+    "description": "notifications.channels.context",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "channel",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "channel": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "name": {
+                    "scalar": true
+                  },
+                  "label": {
+                    "scalar": true
+                  },
+                  "driver": {
+                    "scalar": true
+                  },
+                  "is_enabled": {
+                    "scalar": true
+                  },
+                  "config": {
+                    "fields": {
+                      "provider": {
+                        "scalar": true
+                      },
+                      "sender_name": {
+                        "scalar": true
+                      },
+                      "default_country_code": {
+                        "scalar": true
+                      },
+                      "nextcloud_connection_id": {
+                        "scalar": true
+                      },
+                      "talk_destination_id": {
+                        "scalar": true
+                      },
+                      "talk_delivery_mode": {
+                        "scalar": true
+                      }
+                    }
+                  },
+                  "webhook_configured": {
+                    "scalar": true
+                  },
+                  "base_url_configured": {
+                    "scalar": true
+                  },
+                  "last_tested_at": {
+                    "scalar": true
+                  },
+                  "last_test_recorded": {
+                    "scalar": true
+                  },
+                  "etag": {
+                    "scalar": true
+                  }
+                }
+              },
+              "sms_templates": {
+                "list": {
+                  "fields": {
+                    "key": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "channel"
           ],
           "additionalProperties": false
         }
@@ -17450,7 +18984,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -17602,13 +19136,103 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
       "required": [
         "headers",
         "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.initialize.post": {
+    "method": "POST",
+    "path": "/api/v1/sales/initialize",
+    "routeName": "api.v1.sales.initialize",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesAdministrationController@initialize",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.settings.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesInitializePost",
+    "description": "initialize",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "initialized": {
+                "scalar": true
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "type": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "operation_id": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
         "idempotency_key"
       ],
       "additionalProperties": false
@@ -19065,7 +20689,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -19148,7 +20772,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -20334,7 +21958,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -20634,7 +22258,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -20727,7 +22351,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -21309,7 +22933,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -21402,7 +23026,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -21410,6 +23034,57 @@
         "path",
         "idempotency_key"
       ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.reports.quotes.get": {
+    "method": "GET",
+    "path": "/api/v1/sales/reports/quotes",
+    "routeName": "api.v1.sales.reports.quotes",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesAdministrationController@reporting",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.reports.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesReportsQuotesGet",
+    "description": "reports quotes",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "templates": {
+                "scalar": true
+              },
+              "active_templates": {
+                "scalar": true
+              },
+              "accepted_snapshots": {
+                "scalar": true
+              },
+              "pending_conversion_plans": {
+                "scalar": true
+              },
+              "declined_quotes": {
+                "scalar": true
+              },
+              "expired_sent_quotes": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
       "additionalProperties": false
     }
   },
@@ -21884,7 +23559,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -22382,7 +24057,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -23131,7 +24806,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -23535,7 +25210,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -23769,7 +25444,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -24827,7 +26502,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -24902,7 +26577,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -25682,7 +27357,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -26207,7 +27882,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -26345,7 +28020,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -27195,7 +28870,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -27721,7 +29396,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -27853,7 +29528,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -27986,7 +29661,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -28690,7 +30365,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -28964,7 +30639,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -29794,7 +31469,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },
@@ -30068,7 +31743,7 @@
         "idempotency_key": {
           "type": "string",
           "minLength": 8,
-          "maxLength": 128,
+          "maxLength": 200,
           "description": "Stable key for one intended operation. Reuse it on retry."
         }
       },

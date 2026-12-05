@@ -121,6 +121,97 @@ final class AgentOrganizationBusinessSettingsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_sales_initialization_and_reporting_have_independent_grants_and_preserve_existing_settings_and_rights(): void
+    {
+        Http::preventStrayRequests();
+        Queue::fake();
+        $setup = 'nexum.org.sales.initialize.post';
+        $report = 'nexum.org.sales.reports.quotes.get';
+        [$actor, $id, $headers] = $this->bind(['sales.manage_settings'], ['sales.settings.manage', 'sales.reports.read']);
+        $args = ['idempotency_key' => str_repeat('s', 200)];
+        $this->invoke($setup, $headers, $args)->assertForbidden();
+        $this->grant($actor, $id, $report);
+        $this->invoke($setup, $headers, $args)->assertForbidden();
+        $this->invoke($report, $headers)->assertOk()->assertJsonStructure(['body' => ['data' => [
+            'templates', 'active_templates', 'accepted_snapshots', 'pending_conversion_plans', 'declined_quotes', 'expired_sent_quotes',
+        ]]]);
+        $templateCount = \App\Modules\Sales\Models\SalesQuoteTemplate::count();
+        $roles = DB::table('role_has_permissions')->count();
+        \App\Modules\Sales\Models\SalesSetting::updateOrCreate(['key' => 'quote_expiry_days'], ['value' => 54]);
+        $this->grant($actor, $id, $setup);
+        $this->invoke($setup, $headers, ['idempotency_key' => str_repeat('s', 201)])->assertUnprocessable();
+        $this->invoke($setup, $headers, $args + ['body' => ['grantPermissions' => true]])->assertUnprocessable();
+        $saved = $this->invoke($setup, $headers, $args)->assertOk()->assertJsonPath('body.data.initialized', true)
+            ->assertJsonPath('body.operation.type', 'setup')->assertJsonPath('body.operation.initialized', true)->json();
+        $this->assertSame(54, \App\Modules\Sales\Models\SalesSetting::get('quote_expiry_days'));
+        $this->assertDatabaseHas('sales_quote_templates', ['template_key' => 'QUOTE_TEMPLATES']);
+        $this->assertDatabaseHas('sales_api_command_receipts', ['id' => $saved['body']['operation']['operation_id'],
+            'actor_key' => hash('sha256', 'staff:'.$actor->id)]);
+        $this->invoke($setup, $headers, $args + ['receipt_only' => true])->assertOk()->assertExactJson($saved);
+        $after = \App\Modules\Sales\Models\SalesQuoteTemplate::count();
+        $this->assertGreaterThanOrEqual($templateCount, $after);
+        $this->invoke($report, $headers)->assertOk()->assertJsonPath('body.data.templates', $after);
+        $this->assertSame($roles, DB::table('role_has_permissions')->count());
+        $this->assertDatabaseCount('sales_api_command_receipts', 1);
+        $this->assertDatabaseCount('mcp_organization_operation_receipts', 1);
+        $actor->revokePermissionTo('sales.manage_settings');
+        $this->invoke($report, $headers)->assertForbidden();
+        $this->invoke($setup, $headers, $args + ['receipt_only' => true])->assertForbidden();
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
+    public function test_booking_settings_preserve_slug_binding_native_revisions_write_switch_and_receipt(): void
+    {
+        Http::preventStrayRequests();
+        Queue::fake();
+        config(['booking.api_staff_writes_enabled' => false]);
+        [$actor, $id, $headers] = $this->bind(['booking.view', 'booking.manage'], ['booking.read', 'booking.settings.write']);
+        $prefix = 'nexum.org.booking.';
+        foreach (['context.get', 'summary.get', 'settings.get', 'setting.get', 'saveSetting.post', 'updateSetting.put', 'toggle.post'] as $suffix) {
+            $this->grant($actor, $id, $prefix.$suffix);
+        }
+        $unit = \App\Modules\Commercial\Models\Economy\Units::create(['name' => 'Appointment', 'short' => 'apt', 'common_code' => 'HUR']);
+        $service = \App\Modules\Commercial\Models\Services\Services::create(['name' => 'Fixture appointment', 'sku' => 'mcp-booking-test', 'unitId' => $unit->id,
+            'status' => 'published', 'orderable' => true, 'taxable' => 25, 'billing_cycle' => 'one_time',
+            'price_including_tax' => 125, 'price_ex_vat' => 100, 'created_by_user_id' => $actor->id]);
+        $body = ['service_id' => $service->id, 'public_name' => 'Fixture appointment', 'slug' => 'fixture-appointment',
+            'status' => 'draft', 'technician_routing_mode' => 'fixed', 'assigned_user_id' => $actor->id, 'working_hours_source' => 'company',
+            'duration_minutes' => 60, 'slot_step_minutes' => 15, 'min_notice_hours' => 0, 'horizon_days' => 30];
+        $create = ['body' => $body, 'idempotency_key' => 'fixture-create-appointment'];
+        $this->invoke($prefix.'saveSetting.post', $headers, $create)->assertServiceUnavailable();
+        config(['booking.api_staff_writes_enabled' => true]);
+        $first = $this->invoke($prefix.'saveSetting.post', $headers, $create)->assertStatus(200)->assertJsonPath('status', 201)
+            ->assertJsonPath('body.data.slug', 'fixture-appointment')->json();
+        $this->assertNotEmpty($first['body']['command_id']);
+        $this->invoke($prefix.'saveSetting.post', $headers, $create + ['receipt_only' => true])->assertOk()->assertExactJson($first);
+        $this->invoke($prefix.'settings.get', $headers, ['query' => ['per_page' => 1]])->assertOk()->assertJsonPath('body.data.items.0.slug', 'fixture-appointment');
+        $this->invoke($prefix.'summary.get', $headers)->assertOk()->assertJsonPath('body.data.settings_count', 1);
+        $this->invoke($prefix.'context.get', $headers, ['query' => ['capability' => 'configuration']])->assertOk()
+            ->assertJsonPath('body.data.capability', 'configuration')->assertJsonPath('body.data.constraints.duration_max', 480);
+        $path = ['setting' => 'fixture-appointment'];
+        $read = $this->invoke($prefix.'setting.get', $headers, ['path' => $path])->assertOk()->json('body.data');
+        $revise = ['path' => $path, 'body' => array_replace($body, ['duration_minutes' => 45, 'expected_revision' => $read['revision']]),
+            'idempotency_key' => 'fixture-update-appointment'];
+        $changed = $this->invoke($prefix.'updateSetting.put', $headers, $revise)->assertOk()->assertJsonPath('body.data.duration_minutes', 45)->json('body.data');
+        $toggle = ['path' => $path, 'body' => ['expected_revision' => $read['revision']], 'idempotency_key' => 'fixture-toggle-appointment'];
+        $this->invoke($prefix.'toggle.post', $headers, $toggle)->assertConflict();
+        $toggle['body']['expected_revision'] = $changed['revision'];
+        $this->invoke($prefix.'toggle.post', $headers, $toggle)->assertOk()->assertJsonPath('body.data.status', 'active');
+        $this->assertDatabaseCount('booking_requests', 0);
+        $this->assertDatabaseCount('booking_api_commands', 3);
+        $this->assertDatabaseCount('mcp_organization_operation_receipts', 3);
+        config(['booking.api_staff_writes_enabled' => false]);
+        $this->invoke($prefix.'saveSetting.post', $headers, $create + ['receipt_only' => true])->assertServiceUnavailable();
+        $actor->revokePermissionTo('booking.manage');
+        $this->invoke($prefix.'setting.get', $headers, ['path' => $path])->assertForbidden();
+        $this->invoke($prefix.'context.get', $headers, ['query' => ['capability' => 'configuration']])->assertForbidden();
+        $this->invoke($prefix.'context.get', $headers, ['query' => ['capability' => 'overview']])->assertOk()->assertJsonMissingPath('body.data.users');
+        $this->invoke($prefix.'summary.get', $headers)->assertOk();
+        Queue::assertNothingPushed();
+        Http::assertNothingSent();
+    }
+
     public function test_lead_segment_reads_return_definition_fields_without_raw_configuration(): void
     {
         Http::preventStrayRequests();

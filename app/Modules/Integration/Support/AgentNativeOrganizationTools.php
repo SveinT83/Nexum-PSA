@@ -153,6 +153,9 @@ final class AgentNativeOrganizationTools
                 && AgentAccessIdentity::allowsOrganizationTool($principal, $name)
                 && $executor->canInvoke($outer, $principal, $op), 403);
             $nativeArgs = Arr::only($args, ['path', 'query', 'headers', 'body']);
+            if ($write && str_starts_with($op['routeName'], 'api.v1.booking.')) {
+                abort_unless(config('booking.api_staff_writes_enabled'), 503, 'Booking API mutation execution is disabled.');
+            }
             if (! $write) {
                 return self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
             }
