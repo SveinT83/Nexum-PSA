@@ -38,6 +38,8 @@ The first activation automatically rolled back after a serialized route cache fa
 
 ## HR-2026-12-01-AGENTKONTORET-DIRECT — Customer-scoped direct MCP access
 
+- [ ] In the controlled release environment, verify that readiness remains 503 before the Commercial customer-provenance migration and becomes 200 after both migrations. With the same actor granted access to two synthetic customers, verify that a newly created delivery status is visible only under its originating customer while the contract belongs there. Reassign the contract and check that the previous delivery and a pre-migration attempt remain unavailable (404). Keep the Commercial evidence column when rehearsing application rollback. [Native release candidate](https://github.com/SveinT83/Nexum-PSA/pull/428)
+
 - [ ] On a synthetic sale, compare the quote version, customer preview, acceptance and conversion data with the Sales API. Prepare and edit a draft with its current revision, check the original receipt and verify rejection for another opportunity.
 - [ ] With a test employee and a shared mailbox, mix messages from two tickets in one conversation. Check the visible message IDs, revoke mailbox membership and repeat. Verify that a machine identity cannot list or execute these employee Mail tools.
 - [ ] Verify contract pricing, timebank and licence status for two customers with different grants. For a relationship escalation use an isolated recipient, verify both target grants and reconcile a lost response before retrying.
