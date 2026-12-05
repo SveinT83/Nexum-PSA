@@ -12,6 +12,9 @@ final class AgentGrantObject
 {
     public static function field(array $definition): ?string
     {
+        if (($definition['pack'] ?? null) === AgentSignalRecords::CONTACT_PACKAGE) {
+            return 'contact_id';
+        }
         if (($definition['pack'] ?? null) === AgentContacts::PACKAGE) {
             return isset($definition['fields']['contact_id']) ? 'contact_id' : (isset($definition['fields']['scope_id']) ? 'scope_id' : null);
         }
@@ -39,7 +42,7 @@ final class AgentGrantObject
     public static function validate(string $tool, int $client, int $id, User $target): void
     {
         $definition = AgentToolCatalogue::definitions()[$tool];
-        if ($definition['pack'] === AgentTicketTimeTools::PACKAGE) {
+        if (in_array($definition['pack'], [AgentTicketTimeTools::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketDetailUpdates::PACKAGE], true)) {
             AgentTicketTimeTools::ticket($client, $id, lock: true);
 
             return;

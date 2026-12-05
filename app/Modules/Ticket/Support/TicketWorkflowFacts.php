@@ -4,6 +4,7 @@ namespace App\Modules\Ticket\Support;
 
 use App\Modules\Ticket\Contracts\WorkflowFactProvider;
 use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Models\TicketMessage;
 
 class TicketWorkflowFacts implements WorkflowFactProvider
 {
@@ -64,11 +65,20 @@ class TicketWorkflowFacts implements WorkflowFactProvider
 
     private function activeEvidence(Ticket $ticket, string $type, array $condition): bool
     {
-        return $ticket->workflowEvidence()
+        $query = $ticket->workflowEvidence()
             ->where('evidence_type', $type)
             ->whereNull('invalidated_at')
-            ->when(filled($condition['scope_key'] ?? null), fn ($query) => $query->where('scope_key', $condition['scope_key']))
-            ->exists();
+            ->when(filled($condition['scope_key'] ?? null), fn ($query) => $query->where('scope_key', $condition['scope_key']));
+
+        if ($type === 'customer_response') {
+            // Existing message evidence still needs its original inbound reply under this exact Ticket.
+            $messageSources = array_unique(['message', TicketMessage::class, (new TicketMessage)->getMorphClass()]);
+            $incoming = $ticket->messages()->where('type', 'customer_reply')->where('visibility', 'public')
+                ->whereIn('author_type', TicketMessage::CUSTOMER_REPLY_AUTHOR_TYPES)->getQuery()->reorder()->select('id');
+            $query->where(fn ($source) => $source->whereNotIn('source_type', $messageSources)->orWhereIn('source_id', $incoming));
+        }
+
+        return $query->exists();
     }
 
     private function approvedReview(Ticket $ticket, array $condition): bool

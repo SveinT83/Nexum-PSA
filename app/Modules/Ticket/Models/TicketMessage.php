@@ -14,6 +14,8 @@ class TicketMessage extends Model
     use HasFactory;
     use SoftDeletes;
 
+    public const CUSTOMER_REPLY_AUTHOR_TYPES = ['contact', 'portal_user'];
+
     protected $fillable = [
         'ticket_id',
         'source_inbound_email_message_id',

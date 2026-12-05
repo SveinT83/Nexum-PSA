@@ -398,7 +398,7 @@ final class AgentAccessTest extends TestCase
         $post('nexum.orders.list', ['client_id' => $client->id])->assertForbidden();
         $post('nexum.reports.ticket_status_counts', ['client_id' => $client->id, 'from' => now()->toDateString(), 'through' => now()->toDateString()])
             ->assertOk()->assertJsonPath('counts.0.count', 1);
-        $post('nexum.mail.ticket_delivery_status', ['client_id' => $client->id, 'ticket_id' => $ticket->id, 'communication_id' => 999999])->assertNotFound();
+        $post('nexum.mail.ticket_delivery_status', ['client_id' => $client->id, 'ticket_id' => $ticket->id, 'communication_id' => 999999])->assertForbidden();
         foreach (['nexum.tasks.create' => ['title' => 'Scope fixture'], 'nexum.opportunities.create' => ['title' => 'Opportunity fixture'],
             'nexum.tickets.create' => ['subject' => 'Another test ticket', 'description' => 'Synthetic test']] as $tool => $fields) {
             $input = ['client_id' => $client->id, 'idempotency_key' => (string) Str::uuid()] + $fields;
@@ -542,7 +542,8 @@ final class AgentAccessTest extends TestCase
         $post('nexum.tickets.time_entry', $billingArgs + ['time_entry_id' => $privateEntry->id])->assertNotFound();
         $visibleTask = app(\App\Modules\Task\Actions\StoreTask::class)->handle(['title' => 'Shared fixture'], $owner, $billingTicket);
         $post('nexum.tasks.update_details', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'title' => 'Forbidden change', 'idempotency_key' => (string) Str::uuid()])->assertForbidden();
-        $post('nexum.tasks.complete', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'idempotency_key' => (string) Str::uuid()])->assertUnprocessable();
+        $post('nexum.tasks.complete', ['client_id' => $client->id, 'task_id' => $visibleTask->id, 'idempotency_key' => (string) Str::uuid()])
+            ->assertUnprocessable()->assertJsonPath('code', 'ticket_task_time_required');
         $this->assertNull($visibleTask->refresh()->completed_at);
         $storeTask = app(\App\Modules\Task\Actions\StoreTask::class);
         $parent = $storeTask->handle(['title' => 'Delivery'], $owner, $billingTicket);

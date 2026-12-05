@@ -3,7 +3,9 @@
 namespace App\Modules\Integration\Support;
 
 use App\Models\Core\User;
+use App\Modules\Ticket\Models\Ticket;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -88,6 +90,18 @@ final class AgentNativeOrganizationExecutor
         if (AgentNativeReportDiscoveryPolicy::applies($operation)) {
             return true;
         }
+        if (($operation['permission'] ?? null) === 'workday.manage_settings') {
+            $actor = clone $outer->user();
+            try {
+                app(\App\Modules\Workday\Support\WorkdayAccess::class)->authorize($actor->withAccessToken($token), 'manage_settings', true);
+                return true;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $error) {
+                if ($error->getStatusCode() !== 403) {
+                    throw $error;
+                }
+                return false;
+            }
+        }
 
         return collect([$operation['permission'] ?? null, ...$additional])->every(fn ($permission): bool =>
             is_string($permission) && $permission !== '' && ($principal->kind === 'agent'
@@ -136,6 +150,76 @@ final class AgentNativeOrganizationExecutor
         });
     }
 
+    public static function readCommercialDeliveryReceipt(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $receipt = AgentCommercialDeliveryReceipt::authorize($outer, $args);
+            $result = self::runRegistered($outer, AgentCommercialDeliveryReceipt::operation(), ['path' => ['operation' => $receipt->id]]);
+            abort_unless($result['status'] === 200, $result['status'] >= 400 ? $result['status'] : 502);
+
+            return AgentCommercialDeliveryReceipt::project($receipt, $result['body'], $args, (int) $outer->user()->id);
+        }, 3);
+    }
+
+    public static function readContractAttestationPreviewStatus(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $contract = AgentContractAttestationPreview::authorize($outer, $args);
+            $type = $args['document_type'];
+            $result = self::runRegistered($outer, AgentContractAttestationPreview::operation(), [
+                'path' => ['contract' => $contract->id], 'query' => ['document_type' => $type],
+            ]);
+
+            return AgentContractAttestationPreview::project($contract, $type, $result);
+        }, 3);
+    }
+
+    public static function readKnowledgeBookStackStatus(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $article = AgentKnowledgeBookStackStatus::authorize($outer, $args);
+            $article->setRelation('bookStackSyncState', $article->bookStackSyncState()->lockForUpdate()->first());
+            $result = self::runRegistered($outer, AgentKnowledgeBookStackStatus::operation(), ['path' => ['article' => $article->getRouteKey()]]);
+            abort_unless($result['status'] === 200, $result['status'] >= 400 ? $result['status'] : 502);
+
+            return AgentKnowledgeBookStackStatus::project($article, $result['body']);
+        }, 3);
+    }
+
+    public static function prepareTicketReplyDraft(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $ticket = AgentTicketReplyDraft::authorize($outer, $args);
+            $result = self::runRegistered($outer, AgentTicketReplyDraft::operation(), [
+                'path' => ['ticket' => $ticket->getRouteKey(), 'relationship' => (int) $args['relationship_id']],
+                'body' => Arr::only($args, ['mode', 'idempotency_key']),
+            ]);
+
+            if ($result['status'] !== 200) {
+                throw new HttpResponseException(response()->json($result['body'], $result['status'] >= 400 ? $result['status'] : 502)
+                    ->header('Cache-Control', 'no-store'));
+            }
+
+            return AgentTicketReplyDraft::project($result['body']);
+        }, 3);
+    }
+
+    public static function updateTicketDetails(Request $outer, stdClass $principal, array $args): Ticket
+    {
+        $ticket = AgentTicketDetailUpdates::authorize($outer, $principal, AgentTicketDetailUpdates::UPDATE, (int) $args['client_id'], (int) $args['ticket_id']);
+        $fields = Arr::only($args, ['subject', 'description']);
+        abort_if($fields === [], 422, 'Provide a subject or description to edit.');
+        abort_unless(hash_equals(AgentTicketCommands::revision($ticket), $args['expected_revision']), 409, 'The ticket changed. Read it again.');
+        $result = self::runRegistered($outer, AgentTicketDetailUpdates::operation(), ['path' => ['ticket' => $ticket->getRouteKey()], 'body' => $fields]);
+        if ($result['status'] !== 200) {
+            throw new HttpResponseException(response()->json($result['body'], $result['status'] >= 400 ? $result['status'] : 502)
+                ->header('Cache-Control', 'no-store'));
+        }
+        abort_unless((int) data_get($result, 'body.data.id') === (int) $ticket->id, 502);
+
+        return AgentTicketTimeTools::ticket((int) $args['client_id'], (int) $args['ticket_id'], lock: true);
+    }
+
     private static function runRegistered(Request $outer, array $fixed, array $args, ?\Closure $licenceAuthorize = null): array
     {
         $authorization = self::bearer($outer);
@@ -145,6 +229,15 @@ final class AgentNativeOrganizationExecutor
         abort_unless($route->getName() === $fixed['routeName'] && $route->getActionName() === $fixed['action']
             && '/'.$route->uri() === $fixed['path'] && $inner->getMethod() === $fixed['method']
             && in_array('auth:sanctum', $route->middleware(), true), 404);
+        if ($fixed['readOnly'] ?? false) {
+            abort_unless(AgentNativeOrganizationTools::isReadOnlyPost($fixed), 404);
+            if ($fixed['routeName'] === 'api.v1.storage.policy.preview') {
+                $defaults = $route->defaults;
+                abort_unless(($defaults['storage_preview'] ?? null) === true && ($defaults['storage_preview_target'] ?? null) === 'policy'
+                    && ($defaults['storage_operation'] ?? null) === 'preview' && ($defaults['storage_revision'] ?? null) === 'policy'
+                    && ($defaults['storage_external'] ?? null) === false && ($defaults['storage_key_required'] ?? null) === false, 404);
+            }
+        }
         if ($licenceAuthorize) {
             abort_unless(($route->defaults['licence_action'] ?? null) === $fixed['kind'] && ! ($route->defaults['clients_portal'] ?? false), 404);
             $inner->attributes->set('direct_mcp_licence_authorize', $licenceAuthorize);
@@ -152,7 +245,7 @@ final class AgentNativeOrganizationExecutor
 
         $tokenId = explode('|', substr($authorization, 7), 2)[0];
 
-        return self::readResponse($outer, self::dispatch($inner, $router, $tokenId), $authorization);
+        return self::readResponse($outer, self::dispatch($inner, $router, $tokenId), $authorization, $fixed);
     }
 
     private static function bearer(Request $outer): ?string
@@ -266,7 +359,7 @@ final class AgentNativeOrganizationExecutor
         }
     }
 
-    private static function readResponse(Request $outer, Response $response, string $authorization): array
+    private static function readResponse(Request $outer, Response $response, string $authorization, array $operation): array
     {
         $status = $response->getStatusCode();
         $headers = [];
@@ -303,6 +396,19 @@ final class AgentNativeOrganizationExecutor
             return ['status' => $status >= 400 ? $status : 502, 'headers' => [], 'body' => ['message' => 'The native API returned an unavailable response.']];
         }
 
+        if ($status === 200 && AgentNativeOrganizationTools::isTicketContext($operation)) {
+            $links = $body['data']['catalogs'] ?? null;
+            $catalogs = \App\Modules\Ticket\Queries\TicketApiReferenceQuery::CATALOGS;
+            $expected = array_combine($catalogs, array_map(static fn (string $catalog): string =>
+                $outer->getSchemeAndHttpHost().'/api/v1/tickets/context/'.$catalog, $catalogs));
+            if ($links !== $expected) {
+                return ['status' => 502, 'headers' => [], 'body' => ['message' => 'The native Ticket catalog URLs are unavailable.']];
+            }
+        }
+
+        if ($status === 422 && AgentNativeOrganizationTools::isBookStackCommand($operation) && is_array($body['data'] ?? null)) {
+            return ['status' => $status, 'headers' => $headers, 'body' => Arr::only($body, ['data'])];
+        }
         return ['status' => $status, 'headers' => $headers, 'body' => $status >= 400 ? Arr::only($body, ['message', 'errors', 'code']) : $body];
     }
 }

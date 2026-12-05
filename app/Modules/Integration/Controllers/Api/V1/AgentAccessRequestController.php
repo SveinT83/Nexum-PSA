@@ -9,22 +9,29 @@ use App\Modules\Integration\Support\AgentAccessIdentity;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
+use App\Modules\Integration\Support\AgentCommercialDeliveryReceipt;
+use App\Modules\Integration\Support\AgentContractAttestationPreview;
 use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
+use App\Modules\Integration\Support\AgentKnowledgeBookStackStatus;
 use App\Modules\Integration\Support\AgentNativeReportDiscoveryPolicy;
 use App\Modules\Integration\Support\AgentPublicDiscovery;
 use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
 use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
+use App\Modules\Integration\Support\AgentTicketReadState;
+use App\Modules\Integration\Support\AgentTicketDetailUpdates;
+use App\Modules\Integration\Support\AgentTicketReplyDraft;
 use App\Modules\Integration\Support\AgentTaskScheduleCommands;
 use App\Modules\Integration\Support\AgentMarketingRecords;
 use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
 use App\Modules\Integration\Support\AgentSalesQuoteConversionPlans;
 use App\Modules\Integration\Support\AgentLicenceProviderTools;
 use App\Modules\Integration\Support\AgentRelationshipRecords;
+use App\Modules\Integration\Support\AgentSignalRecords;
 use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use Carbon\CarbonImmutable;
@@ -138,7 +145,9 @@ final class AgentAccessRequestController extends Controller
         abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE,
             AgentTimebankCommands::REVERSAL_PACKAGE, AgentTaskScheduleCommands::PACKAGE, AgentMarketingRecords::PACKAGE, AgentTicketTimeTools::PACKAGE,
             AgentTicketTimeMaintenance::PACKAGE, AgentTicketPlannedLineTools::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE,
-            AgentSalesQuoteConversionPlans::PACKAGE], true)
+            AgentSalesQuoteConversionPlans::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketReplyDraft::PACKAGE,
+            AgentCommercialDeliveryReceipt::PACKAGE, AgentContractAttestationPreview::PACKAGE, AgentSignalRecords::CONTACT_PACKAGE,
+            AgentKnowledgeBookStackStatus::PACKAGE, AgentTicketDetailUpdates::PACKAGE], true)
             && ! isset($input['object_id']), 422);
         abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE, AgentPublicDiscovery::PACKAGE,
             AgentClientTimeUsage::PACKAGE, AgentQuickTimebankTools::PACKAGE, AgentContacts::PACKAGE, AgentRelationshipRecords::PACKAGE,
@@ -284,6 +293,7 @@ final class AgentAccessRequestController extends Controller
     private function applyCustomer(stdClass $row, stdClass $target, array $snapshot): void
     {
         abort_unless($row->scope === 'customer' && $row->client_id !== null && in_array($row->operation, ['grant', 'revoke'], true), 409);
+        abort_if($row->package === AgentSignalRecords::CONTACT_PACKAGE && ($row->object_id < 1 || $snapshot !== [$row->target_tool]), 409);
         if ($row->target_tool && $row->object_id > 0 && $row->operation === 'grant') {
             AgentGrantObject::validate($row->target_tool, (int) $row->client_id, (int) $row->object_id, User::query()->findOrFail($target->user_id));
         }

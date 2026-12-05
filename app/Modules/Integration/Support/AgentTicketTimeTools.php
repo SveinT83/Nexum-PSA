@@ -118,7 +118,7 @@ final class AgentTicketTimeTools
         return app(UpdateTicketTimeEntry::class)->handle($ticket, $entry, $input, $rate, $actor);
     }
 
-    public static function receiptScope(Request $request, stdClass $principal, string $tool, int $client, int $ticket): void
+    public static function assertScope(Request $request, stdClass $principal, string $tool, int $client, int $ticket): void
     {
         self::authorize($request, $principal, $tool, $client, $ticket);
         self::ticket($client, $ticket, lock: true);

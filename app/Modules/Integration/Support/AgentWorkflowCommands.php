@@ -9,6 +9,7 @@ use App\Modules\Ticket\Actions\EscalateTicketWorkflow;
 use App\Modules\Ticket\Actions\RequestTicketWorkflowReview;
 use App\Modules\Ticket\Actions\StoreTicketPlannedLine;
 use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Models\TicketMessage;
 use App\Modules\Ticket\Services\TicketMutationScopeGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +37,7 @@ final class AgentWorkflowCommands
             ],
             'nexum.tickets.classify_workflow_evidence' => $base + [
                 'permission' => 'ticket.evidence_classify',
-                'description' => 'Classify an accessible message or local attachment as customer_response, signature or manual_approval. Supply the current ticket revision and source_type of message or attachment.',
+                'description' => 'Classify an accessible message or local attachment as customer_response, signature or manual_approval. Customer response requires an inbound customer reply from email or the customer portal. Supply the current ticket revision and source_type of message or attachment.',
                 'fields' => $target + ['source_type' => 'transition', 'source_id' => 'id', 'evidence_type' => 'transition',
                     'scope_key' => 'site_text?', 'subject_name' => 'site_text?', 'evidenced_at' => 'date?', 'comment' => 'reason?'],
             ],
@@ -124,7 +125,12 @@ final class AgentWorkflowCommands
         $sources = $type === 'message' ? $ticket->messages()->whereIn('type', $messageTypes)
             : $ticket->attachments()->whereNull('email_attachment_id')->whereHas('message',
                 fn (Builder $message) => $message->where('ticket_id', $ticket->id)->whereIn('type', $messageTypes));
-        $sources->findOrFail($args['source_id']);
+        $source = $sources->findOrFail($args['source_id']);
+        if ($args['evidence_type'] === 'customer_response' && $source instanceof TicketMessage
+            && ($source->type !== 'customer_reply' || $source->visibility !== 'public'
+                || ! in_array($source->author_type, TicketMessage::CUSTOMER_REPLY_AUTHOR_TYPES, true))) {
+            throw ValidationException::withMessages(['source_id' => 'Customer response evidence requires an inbound customer reply.']);
+        }
         $data = array_intersect_key($args, array_flip(['source_type', 'source_id', 'evidence_type', 'scope_key', 'subject_name', 'evidenced_at', 'comment']));
 
         return app(ClassifyTicketWorkflowEvidence::class)->handle($ticket, $data, $request->user());

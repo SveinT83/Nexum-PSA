@@ -19,6 +19,7 @@ use App\Modules\Ticket\Services\TicketSlaResolver;
 use App\Modules\Ticket\Services\TicketWorkflowDefinitionService;
 use App\Modules\WorkContext\Actions\ResolveWorkContext;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class StoreTicket
@@ -48,11 +49,12 @@ class StoreTicket
 
         $ticket = DB::transaction(function () use ($data, $actor, &$usesRuleV2, &$signalEmissions, &$ruleExecutionResult) {
             $defaults = $this->defaults->handle();
+            $requestedPriorityId = $data['priority_id'] ?? null;
             $data = array_merge([
                 'channel' => 'manual',
                 'ticket_type_id' => $defaults['type']->id,
                 'queue_id' => $defaults['queue']->id,
-                'priority_id' => $defaults['priority']->id,
+                'priority_id' => $defaults['priority']?->id,
             ], $data);
             $usesRuleV2 = $this->ticketRuleRuntimeGate->creationUsesV2();
 
@@ -62,7 +64,15 @@ class StoreTicket
 
             $signalEmissions = $data['_signal_emissions'] ?? [];
             $ticketType = TicketType::find($data['ticket_type_id'] ?? null) ?? $defaults['type'];
-            $priority = TicketPriority::find($data['priority_id'] ?? null) ?? $defaults['priority'];
+            // Scheduled occurrences can carry their parent's existing priority. Only the fallback must be active.
+            $priority = null;
+            if (isset($data['priority_id']) && ($requestedPriorityId !== null || $data['priority_id'] !== $defaults['priority']?->id)) {
+                $priority = TicketPriority::query()->lockForUpdate()->find($data['priority_id']);
+            }
+            $priority ??= $this->defaults->activePriority(lock: true);
+            if ($priority === null) {
+                throw ValidationException::withMessages(['priority_id' => 'An administrator must configure an active ticket priority before creating a ticket.']);
+            }
             $sla = $usesRuleV2
                 ? [
                     'sla_id' => $this->positiveInteger($data['sla_id'] ?? null),

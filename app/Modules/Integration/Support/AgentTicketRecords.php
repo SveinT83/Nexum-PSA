@@ -50,7 +50,7 @@ final class AgentTicketRecords
         $result['nexum.tickets.workflow_options'] = ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read current workflow transition keys, terminal status and escalation paths for this customer ticket.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
 
         $result['nexum.tickets.assignment_preview'] = ['permission' => 'ticket.assign', 'pack' => 'service', 'description' => 'Preview whether native assignment is allowed on this ticket and the technician currently selected by its rules. The preview leaves assignment history unchanged. Use its revision for tickets.assign.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
-        $result['nexum.mail.ticket_threads'] = ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'List active, customer-facing mailbox thread links exclusive to this ticket. Native mailbox read access is required. Returns link metadata only. Tickets with transferred ownership require separate provenance.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
+        $result['nexum.mail.ticket_threads'] = ['permission' => 'ticket.view', 'pack' => 'mail', 'principal_kinds' => ['employee'], 'description' => 'List active, customer-facing mailbox thread links exclusive to this ticket. Native mailbox read access is required. Returns link metadata only. Tickets with transferred ownership require separate provenance.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
 
         return $result;
     }
@@ -80,18 +80,7 @@ final class AgentTicketRecords
         if ($name === 'nexum.mail.ticket_threads') {
             self::assertMailOwnership($ticket);
             $accounts = app(MailboxAccess::class)->scopeAccounts(EmailAccount::query(), $request->user(), MailboxAccess::VIEW);
-            $links = EmailTicketConversationLink::query()->where('ticket_id', $ticket->id)
-                ->where('status', EmailTicketConversationLink::STATUS_ACTIVE)->where('audience', EmailTicketConversationLink::AUDIENCE_CUSTOMER)
-                ->whereIn('account_id', $accounts->select('email_accounts.id'))
-                ->whereHas('conversation', fn (Builder $thread) => $thread->whereColumn('email_conversations.account_id', 'email_ticket_conversation_links.account_id'))
-                ->whereHas('message', fn (Builder $message) => $message->whereColumn('email_messages.account_id', 'email_ticket_conversation_links.account_id'))
-                ->whereHas('placement', fn (Builder $placement) => $placement->where('local_state', EmailMailboxPlacement::LOCAL_ACTIVE)
-                    ->whereColumn('email_mailbox_placements.account_id', 'email_ticket_conversation_links.account_id')
-                    ->whereColumn('email_mailbox_placements.email_message_id', 'email_ticket_conversation_links.email_message_id')
-                    ->whereColumn('email_mailbox_placements.email_conversation_id', 'email_ticket_conversation_links.email_conversation_id'))
-                ->whereNotExists(fn ($other) => $other->selectRaw('1')->from('email_ticket_conversation_links as other_link')
-                    ->whereColumn('other_link.email_conversation_id', 'email_ticket_conversation_links.email_conversation_id')
-                    ->where('other_link.ticket_id', '!=', $ticket->id));
+            $links = self::exclusiveCustomerMailThreads($ticket)->whereIn('account_id', $accounts->select('email_accounts.id'));
 
             return AgentRecordPage::read($links, [], $args, static fn (EmailTicketConversationLink $link): array => $link->only(['id', 'email_conversation_id', 'relationship_role', 'linked_at']));
         }
@@ -195,5 +184,20 @@ final class AgentTicketRecords
     public static function assertMailOwnership(Ticket $ticket): void
     {
         abort_if(array_key_exists('transfer_message_cutoff', $ticket->metadata ?? []), 403);
+    }
+
+    public static function exclusiveCustomerMailThreads(Ticket $ticket): Builder
+    {
+        return EmailTicketConversationLink::query()->where('ticket_id', $ticket->id)
+            ->where('status', EmailTicketConversationLink::STATUS_ACTIVE)->where('audience', EmailTicketConversationLink::AUDIENCE_CUSTOMER)
+            ->whereHas('conversation', fn (Builder $thread) => $thread->whereColumn('email_conversations.account_id', 'email_ticket_conversation_links.account_id'))
+            ->whereHas('message', fn (Builder $message) => $message->whereColumn('email_messages.account_id', 'email_ticket_conversation_links.account_id'))
+            ->whereHas('placement', fn (Builder $placement) => $placement->where('local_state', EmailMailboxPlacement::LOCAL_ACTIVE)
+                ->whereColumn('email_mailbox_placements.account_id', 'email_ticket_conversation_links.account_id')
+                ->whereColumn('email_mailbox_placements.email_message_id', 'email_ticket_conversation_links.email_message_id')
+                ->whereColumn('email_mailbox_placements.email_conversation_id', 'email_ticket_conversation_links.email_conversation_id'))
+            ->whereNotExists(fn ($other) => $other->selectRaw('1')->from('email_ticket_conversation_links as other_link')
+                ->whereColumn('other_link.email_conversation_id', 'email_ticket_conversation_links.email_conversation_id')
+                ->where('other_link.ticket_id', '!=', $ticket->id));
     }
 }

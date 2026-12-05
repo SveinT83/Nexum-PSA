@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 class EnsureTicketDefaults
 {
     /**
-     * @return array{queue: TicketQueue, status: TicketStatus, priority: TicketPriority, type: TicketType}
+     * @return array{queue: TicketQueue, status: TicketStatus, priority: ?TicketPriority, type: TicketType}
      */
     public function handle(): array
     {
@@ -74,7 +74,8 @@ class EnsureTicketDefaults
             ?? TicketStatus::query()->orderBy('sort_order')->first();
 
         foreach ([1 => 'Critical', 2 => 'High', 3 => 'Normal', 4 => 'Low'] as $level => $name) {
-            TicketPriority::firstOrCreate(
+            // A soft-deleted built-in still owns its slug and must remain deleted.
+            TicketPriority::withTrashed()->firstOrCreate(
                 ['slug' => Str::slug($name)],
                 [
                     'name' => $name,
@@ -86,16 +87,20 @@ class EnsureTicketDefaults
             );
         }
 
-        $priority = TicketPriority::query()->where('is_default', true)->first()
-            ?? TicketPriority::query()->orderBy('level')->first();
-
         app(EnsureTicketWorkflowDefaults::class)->handle();
 
         return [
             'queue' => $queue,
             'status' => $status,
-            'priority' => $priority,
+            'priority' => $this->activePriority(),
             'type' => $type,
         ];
+    }
+
+    public function activePriority(bool $lock = false): ?TicketPriority
+    {
+        $query = TicketPriority::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('level')->orderBy('id');
+
+        return ($lock ? $query->lockForUpdate() : $query)->first();
     }
 }
