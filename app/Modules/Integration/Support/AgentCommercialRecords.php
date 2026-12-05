@@ -161,7 +161,11 @@ final class AgentCommercialRecords
 
     private static function delivery(Contracts $contract, string $id, int $actor): array
     {
-        $delivery = CommercialDeliveryAttempt::query()->where('contract_id', $contract->id)->where('actor_id', $actor)->findOrFail($id);
+        $delivery = CommercialDeliveryAttempt::query()
+            ->where('client_id', $contract->client_id)
+            ->where('contract_id', $contract->id)
+            ->where('actor_id', $actor)
+            ->findOrFail($id);
 
         return Arr::only(app(CommercialDelivery::class)->projection($delivery), ['id', 'kind', 'state', 'expires_at', 'started_at', 'finished_at',
             'inbox_delivery_confirmed', 'provider_submission_confirmed', 'recovery_allowed', 'needs_reconciliation']);
