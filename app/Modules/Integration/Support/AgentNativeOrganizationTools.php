@@ -46,8 +46,11 @@ final class AgentNativeOrganizationTools
         $description = $op['description'].' Requires an organization grant for this operation and the caller’s native Nexum API authorization.';
         if ($write) {
             $schema['properties']['receipt_only'] = ['type' => 'boolean',
-                'description' => 'Read the committed result for the same arguments and key.'];
+                'description' => 'Look up the recorded outcome for the same arguments and key.'];
             $description .= ' Reuse the same arguments and key with receipt_only to check a prior result.';
+            if (self::isBookStackCommand($op)) {
+                $description .= ' A state of unconfirmed requires reconciliation. Reuse the key to check the receipt after an interruption.';
+            }
         }
 
         return ['name' => $name, 'scope' => 'organization', 'description' => $description, 'inputSchema' => self::schemaObjects($schema),
@@ -135,32 +138,72 @@ final class AgentNativeOrganizationTools
             if (in_array('Idempotency-Key', array_column($op['parameters'], 'name'), true)) {
                 $nativeArgs['headers']['Idempotency-Key'] = $key;
             }
-            $result = self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
+            $receipt = $scope + ['id' => (string) Str::uuid(), 'native_token_id' => $token->id,
+                'department' => $principal->department, 'fingerprint' => $fingerprint, 'correlation_id' => $correlation,
+                'task_reference' => $input['task_reference'] ?? null, 'created_at' => now()];
+            $execute = static fn (): array => self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
+            if (self::isBookStackCommand($op)) {
+                // Commit the claim before contacting the provider. A lost response must never send the same operation twice.
+                abort_unless(DB::transactionLevel() === 1, 503, 'The provider operation needs a separately committed receipt.');
+                $pending = ['receipt_id' => $receipt['id'], 'state' => 'unconfirmed', 'reconciliation_required' => true,
+                    'status' => 202, 'headers' => [], 'body' => null];
+                DB::table('mcp_organization_operation_receipts')->insert($receipt + ['result' => json_encode($pending, JSON_THROW_ON_ERROR)]);
+                return static fn (): array => self::finishBookStackCommand($execute, $pending);
+            }
+            $result = $execute();
             if ($result['status'] < 200 || $result['status'] >= 300) {
                 throw new HttpResponseException(response()->json($result, $result['status'] >= 400 ? $result['status'] : 502)->header('Cache-Control', 'no-store'));
             }
-            if ($result['status'] >= 200 && $result['status'] < 300) {
-                $result['receipt_id'] = (string) Str::uuid();
-                DB::table('mcp_organization_operation_receipts')->insert($scope + ['id' => $result['receipt_id'],
-                    'native_token_id' => $token->id, 'department' => $principal->department, 'fingerprint' => $fingerprint,
-                    'correlation_id' => $correlation, 'task_reference' => $input['task_reference'] ?? null,
-                    'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => now()]);
-            }
+            $result['receipt_id'] = $receipt['id'];
+            DB::table('mcp_organization_operation_receipts')->insert($receipt + ['result' => json_encode($result, JSON_THROW_ON_ERROR)]);
 
             return $result;
         });
+        if ($result instanceof \Closure) {
+            $result = $result();
+            // Provider I/O can outlive the grant. Keep the receipt and recheck access before returning its data.
+            $principal = app(AgentAccessIdentity::class)->require($outer);
+            abort_unless(AgentAccessIdentity::allowsOrganizationTool($principal, $name) && $executor->canInvoke($outer, $principal, $op), 403);
+        }
 
         Log::info('agent_access.organization_tool', ['principal' => $outer->header('X-Nexum-Principal'), 'tool' => $name,
             'organization' => config('agent-access.organization_id'), 'environment' => config('agent-access.environment'),
             'correlation_id' => $correlation, 'task_reference' => $input['task_reference'] ?? null, 'status' => $result['status']]);
-        return response()->json($result, $result['status'] >= 400 ? $result['status'] : 200)->header('Cache-Control', 'no-store');
+        return response()->json($result, $result['status'] >= 400 && ! $receiptOnly ? $result['status'] : 200)->header('Cache-Control', 'no-store');
+    }
+
+    public static function isBookStackCommand(array $op): bool
+    {
+        return $op['method'] === 'POST' && AgentBookStackProjection::matches($op);
+    }
+
+    private static function finishBookStackCommand(\Closure $execute, array $pending): array
+    {
+        $result = $execute();
+        if ($result['status'] >= 500) {
+            return $pending;
+        }
+        $completedWithErrors = $result['status'] === 422 && isset($result['body']['data']);
+        $result['state'] = match (true) {
+            $completedWithErrors => 'completed_with_errors',
+            $result['status'] >= 400 => 'rejected',
+            default => 'completed',
+        };
+        $result['receipt_id'] = $pending['receipt_id'];
+        $result['reconciliation_required'] = $completedWithErrors;
+        DB::table('mcp_organization_operation_receipts')->where('id', $pending['receipt_id'])
+            ->update(['result' => json_encode($result, JSON_THROW_ON_ERROR)]);
+        return $result;
     }
 
     private static function response(array $op, array $result): array
     {
         $status = $result['status'];
+        $result['body'] = AgentBookStackProjection::body($op, $result['body']);
         $shape = $op['responseShapes'][$status] ?? null;
-        if ($status >= 400) {
+        if ($status === 422 && self::isBookStackCommand($op) && isset($result['body']['data'])) {
+            $shape = $op['responseShapes'][200];
+        } elseif ($status >= 400) {
             $shape = ['fields' => ['message' => true, 'code' => true, 'errors' => ['values' => ['list' => true]]]];
         }
         // An unlisted successful status may still have committed. Keep its receipt and status.

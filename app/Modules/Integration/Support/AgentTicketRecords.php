@@ -50,7 +50,7 @@ final class AgentTicketRecords
         $result['nexum.tickets.workflow_options'] = ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read current workflow transition keys, terminal status and escalation paths for this customer ticket.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
 
         $result['nexum.tickets.assignment_preview'] = ['permission' => 'ticket.assign', 'pack' => 'service', 'description' => 'Preview whether native assignment is allowed on this ticket and the technician currently selected by its rules. The preview leaves assignment history unchanged. Use its revision for tickets.assign.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']];
-        $result['nexum.mail.ticket_threads'] = ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'List active, customer-facing mailbox thread links exclusive to this ticket. Native mailbox read access is required. Returns link metadata only. Tickets with transferred ownership require separate provenance.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
+        $result['nexum.mail.ticket_threads'] = ['permission' => 'ticket.view', 'pack' => 'mail', 'principal_kinds' => ['employee'], 'description' => 'List active, customer-facing mailbox thread links exclusive to this ticket. Native mailbox read access is required. Returns link metadata only. Tickets with transferred ownership require separate provenance.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'after' => 'cursor?', 'limit' => 'limit?']];
 
         return $result;
     }

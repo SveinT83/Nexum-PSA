@@ -21,6 +21,9 @@ if (! $app->environment('testing') || DB::connection()->getDatabaseName() !== $d
     || ! DB::connection()->getSchemaBuilder()->hasTable('mcp_principals') || DB::table('mcp_principals')->exists()) {
     throw new RuntimeException('Unexpected database or existing principals.');
 }
+if (DB::table('integrations')->where('type', 'book_stack')->exists()) {
+    throw new RuntimeException('The disposable HTTPS fixture requires an unconfigured BookStack integration.');
+}
 umask(0077);
 $id = (string) Str::uuid();
 $actor = User::factory()->create(['is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$id, 'status' => User::STATUS_DISABLED]);
@@ -54,6 +57,33 @@ foreach (['categories', 'tags'] as $catalogue) {
     }
 }
 $org = ['organization_id' => config('agent-access.organization_id'), 'environment' => 'test'];
+$bookStackAuthorities = [];
+foreach (['agent' => 'use', 'approver' => 'approve', 'provisioner' => 'provision'] as $kind => $step) {
+    $authorityId = (string) Str::uuid();
+    $machine = $kind !== 'approver';
+    $authority = User::factory()->create(['status' => $machine ? User::STATUS_DISABLED : User::STATUS_ACTIVE,
+        'is_system_actor' => $machine, 'system_actor_key' => $machine ? 'agentkontoret:'.$authorityId : null]);
+    if ($kind === 'agent') {
+        $authority->givePermissionTo(Permission::findOrCreate('integration.mcp.request', 'web'));
+        $authority->givePermissionTo(Permission::findOrCreate('integration.bookstack_manage', 'web'));
+        $bookStackScopes = [
+            'full' => ['integration.bookstack.read', 'integration.bookstack.run'],
+            'read' => ['integration.bookstack.read'],
+            'run' => ['integration.bookstack.run'],
+        ];
+        foreach ($bookStackScopes as $profile => $scopes) {
+            $nativeCredential = $authority->createToken('disposable-bookstack-native-'.$profile, $scopes, now()->addMinutes(10));
+            file_put_contents($dir.'/bookstack-native-'.$profile.'-bearer', $nativeCredential->plainTextToken);
+        }
+    } else {
+        $authority->givePermissionTo(Permission::findOrCreate('integration.mcp.'.$step, 'web'));
+    }
+    $credential = $authority->createToken('disposable-bookstack-'.$step, ['nexum.mcp.'.$step], now()->addMinutes(10));
+    DB::table('mcp_principals')->insert($org + ['id' => $authorityId, 'user_id' => $authority->id, 'kind' => $kind,
+        'personal_access_token_id' => $credential->accessToken->id, 'expires_at' => now()->addMinutes(10)]);
+    $bookStackAuthorities[$step] = ['id' => $authorityId, 'user' => $authority->id, 'kind' => $kind];
+    file_put_contents($dir.'/bookstack-'.$step.'-bearer', $credential->plainTextToken);
+}
 foreach ($organizationTools as $name) {
     $approval = (string) Str::uuid();
     DB::table('mcp_access_requests')->insert($org + ['id' => $approval, 'requester_id' => $id, 'target_id' => $id,
@@ -74,4 +104,5 @@ if (getenv('NEXUM_E2E_KEYCLOAK')) {
     file_put_contents($dir.'/employee-bearer', $personal->plainTextToken);
     file_put_contents($dir.'/employee-fixture.json', json_encode(['id' => $employeeId, 'user' => $employee->id], JSON_THROW_ON_ERROR));
 }
-file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id, 'other' => $other->id], JSON_THROW_ON_ERROR));
+file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id,
+    'other' => $other->id, 'bookstack_authorities' => $bookStackAuthorities], JSON_THROW_ON_ERROR));

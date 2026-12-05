@@ -14215,6 +14215,845 @@
       "additionalProperties": false
     }
   },
+  "nexum.org.integrations.book_stack.pull.post": {
+    "method": "POST",
+    "path": "/api/v1/integrations/book-stack/pull",
+    "routeName": "api.v1.integrations.book-stack.pull",
+    "action": "App\\Modules\\Integration\\Controllers\\Api\\V1\\BookStackSyncController@pull",
+    "permission": "integration.bookstack_manage",
+    "nativeAbilities": [
+      "integration.bookstack.run"
+    ],
+    "principalKinds": [
+      "employee",
+      "agent"
+    ],
+    "operationId": "pullBookStackIntegration",
+    "description": "Import from the configured BookStack service using the native sync workflow",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "summary": {
+                "fields": {
+                  "created": {
+                    "scalar": true
+                  },
+                  "updated": {
+                    "scalar": true
+                  },
+                  "skipped": {
+                    "scalar": true
+                  },
+                  "candidates": {
+                    "scalar": true
+                  },
+                  "conflicts": {
+                    "scalar": true
+                  },
+                  "remote_deleted": {
+                    "scalar": true
+                  },
+                  "failed": {
+                    "scalar": true
+                  },
+                  "total": {
+                    "scalar": true
+                  },
+                  "rate_limited": {
+                    "scalar": true
+                  },
+                  "shelves": {
+                    "scalar": true
+                  },
+                  "books": {
+                    "scalar": true
+                  },
+                  "chapters": {
+                    "scalar": true
+                  },
+                  "pages": {
+                    "scalar": true
+                  },
+                  "errors": {
+                    "list": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "status": {
+                "fields": {
+                  "configured": {
+                    "scalar": true
+                  },
+                  "active": {
+                    "scalar": true
+                  },
+                  "server": {
+                    "scalar": true
+                  },
+                  "is_healthy": {
+                    "scalar": true
+                  },
+                  "last_error": {
+                    "scalar": true
+                  },
+                  "last_error_at": {
+                    "scalar": true
+                  },
+                  "last_sync_at": {
+                    "scalar": true
+                  },
+                  "last_pull_at": {
+                    "scalar": true
+                  },
+                  "last_push_at": {
+                    "scalar": true
+                  },
+                  "sync_interval_minutes": {
+                    "scalar": true
+                  },
+                  "two_way_sync_enabled": {
+                    "scalar": true
+                  },
+                  "automatic_inbound_sync_enabled": {
+                    "scalar": true
+                  },
+                  "sync_mode": {
+                    "scalar": true
+                  },
+                  "last_pull_summary": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "created": {
+                            "scalar": true
+                          },
+                          "updated": {
+                            "scalar": true
+                          },
+                          "skipped": {
+                            "scalar": true
+                          },
+                          "candidates": {
+                            "scalar": true
+                          },
+                          "conflicts": {
+                            "scalar": true
+                          },
+                          "remote_deleted": {
+                            "scalar": true
+                          },
+                          "failed": {
+                            "scalar": true
+                          },
+                          "total": {
+                            "scalar": true
+                          },
+                          "rate_limited": {
+                            "scalar": true
+                          },
+                          "shelves": {
+                            "scalar": true
+                          },
+                          "books": {
+                            "scalar": true
+                          },
+                          "chapters": {
+                            "scalar": true
+                          },
+                          "pages": {
+                            "scalar": true
+                          },
+                          "errors": {
+                            "list": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "last_push_summary": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "created": {
+                            "scalar": true
+                          },
+                          "updated": {
+                            "scalar": true
+                          },
+                          "skipped": {
+                            "scalar": true
+                          },
+                          "candidates": {
+                            "scalar": true
+                          },
+                          "conflicts": {
+                            "scalar": true
+                          },
+                          "remote_deleted": {
+                            "scalar": true
+                          },
+                          "failed": {
+                            "scalar": true
+                          },
+                          "total": {
+                            "scalar": true
+                          },
+                          "rate_limited": {
+                            "scalar": true
+                          },
+                          "shelves": {
+                            "scalar": true
+                          },
+                          "books": {
+                            "scalar": true
+                          },
+                          "chapters": {
+                            "scalar": true
+                          },
+                          "pages": {
+                            "scalar": true
+                          },
+                          "errors": {
+                            "list": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.integrations.book_stack.push.post": {
+    "method": "POST",
+    "path": "/api/v1/integrations/book-stack/push",
+    "routeName": "api.v1.integrations.book-stack.push",
+    "action": "App\\Modules\\Integration\\Controllers\\Api\\V1\\BookStackSyncController@push",
+    "permission": "integration.bookstack_manage",
+    "nativeAbilities": [
+      "integration.bookstack.run"
+    ],
+    "principalKinds": [
+      "employee",
+      "agent"
+    ],
+    "operationId": "pushBookStackIntegration",
+    "description": "Publish previously selected Knowledge content through the configured two-way sync",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "summary": {
+                "fields": {
+                  "created": {
+                    "scalar": true
+                  },
+                  "updated": {
+                    "scalar": true
+                  },
+                  "skipped": {
+                    "scalar": true
+                  },
+                  "candidates": {
+                    "scalar": true
+                  },
+                  "conflicts": {
+                    "scalar": true
+                  },
+                  "remote_deleted": {
+                    "scalar": true
+                  },
+                  "failed": {
+                    "scalar": true
+                  },
+                  "total": {
+                    "scalar": true
+                  },
+                  "rate_limited": {
+                    "scalar": true
+                  },
+                  "shelves": {
+                    "scalar": true
+                  },
+                  "books": {
+                    "scalar": true
+                  },
+                  "chapters": {
+                    "scalar": true
+                  },
+                  "pages": {
+                    "scalar": true
+                  },
+                  "errors": {
+                    "list": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "status": {
+                "fields": {
+                  "configured": {
+                    "scalar": true
+                  },
+                  "active": {
+                    "scalar": true
+                  },
+                  "server": {
+                    "scalar": true
+                  },
+                  "is_healthy": {
+                    "scalar": true
+                  },
+                  "last_error": {
+                    "scalar": true
+                  },
+                  "last_error_at": {
+                    "scalar": true
+                  },
+                  "last_sync_at": {
+                    "scalar": true
+                  },
+                  "last_pull_at": {
+                    "scalar": true
+                  },
+                  "last_push_at": {
+                    "scalar": true
+                  },
+                  "sync_interval_minutes": {
+                    "scalar": true
+                  },
+                  "two_way_sync_enabled": {
+                    "scalar": true
+                  },
+                  "automatic_inbound_sync_enabled": {
+                    "scalar": true
+                  },
+                  "sync_mode": {
+                    "scalar": true
+                  },
+                  "last_pull_summary": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "created": {
+                            "scalar": true
+                          },
+                          "updated": {
+                            "scalar": true
+                          },
+                          "skipped": {
+                            "scalar": true
+                          },
+                          "candidates": {
+                            "scalar": true
+                          },
+                          "conflicts": {
+                            "scalar": true
+                          },
+                          "remote_deleted": {
+                            "scalar": true
+                          },
+                          "failed": {
+                            "scalar": true
+                          },
+                          "total": {
+                            "scalar": true
+                          },
+                          "rate_limited": {
+                            "scalar": true
+                          },
+                          "shelves": {
+                            "scalar": true
+                          },
+                          "books": {
+                            "scalar": true
+                          },
+                          "chapters": {
+                            "scalar": true
+                          },
+                          "pages": {
+                            "scalar": true
+                          },
+                          "errors": {
+                            "list": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "last_push_summary": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "created": {
+                            "scalar": true
+                          },
+                          "updated": {
+                            "scalar": true
+                          },
+                          "skipped": {
+                            "scalar": true
+                          },
+                          "candidates": {
+                            "scalar": true
+                          },
+                          "conflicts": {
+                            "scalar": true
+                          },
+                          "remote_deleted": {
+                            "scalar": true
+                          },
+                          "failed": {
+                            "scalar": true
+                          },
+                          "total": {
+                            "scalar": true
+                          },
+                          "rate_limited": {
+                            "scalar": true
+                          },
+                          "shelves": {
+                            "scalar": true
+                          },
+                          "books": {
+                            "scalar": true
+                          },
+                          "chapters": {
+                            "scalar": true
+                          },
+                          "pages": {
+                            "scalar": true
+                          },
+                          "errors": {
+                            "list": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.integrations.book_stack.status.get": {
+    "method": "GET",
+    "path": "/api/v1/integrations/book-stack/status",
+    "routeName": "api.v1.integrations.book-stack.status",
+    "action": "App\\Modules\\Integration\\Controllers\\Api\\V1\\BookStackSyncController@status",
+    "permission": "integration.bookstack_manage",
+    "nativeAbilities": [
+      "integration.bookstack.read"
+    ],
+    "principalKinds": [
+      "employee",
+      "agent"
+    ],
+    "operationId": "getBookStackIntegrationStatus",
+    "description": "Read the locally recorded BookStack installation status without contacting the provider",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "configured": {
+                "scalar": true
+              },
+              "active": {
+                "scalar": true
+              },
+              "server": {
+                "scalar": true
+              },
+              "is_healthy": {
+                "scalar": true
+              },
+              "last_error": {
+                "scalar": true
+              },
+              "last_error_at": {
+                "scalar": true
+              },
+              "last_sync_at": {
+                "scalar": true
+              },
+              "last_pull_at": {
+                "scalar": true
+              },
+              "last_push_at": {
+                "scalar": true
+              },
+              "sync_interval_minutes": {
+                "scalar": true
+              },
+              "two_way_sync_enabled": {
+                "scalar": true
+              },
+              "automatic_inbound_sync_enabled": {
+                "scalar": true
+              },
+              "sync_mode": {
+                "scalar": true
+              },
+              "last_pull_summary": {
+                "variants": [
+                  {
+                    "fields": {
+                      "created": {
+                        "scalar": true
+                      },
+                      "updated": {
+                        "scalar": true
+                      },
+                      "skipped": {
+                        "scalar": true
+                      },
+                      "candidates": {
+                        "scalar": true
+                      },
+                      "conflicts": {
+                        "scalar": true
+                      },
+                      "remote_deleted": {
+                        "scalar": true
+                      },
+                      "failed": {
+                        "scalar": true
+                      },
+                      "total": {
+                        "scalar": true
+                      },
+                      "rate_limited": {
+                        "scalar": true
+                      },
+                      "shelves": {
+                        "scalar": true
+                      },
+                      "books": {
+                        "scalar": true
+                      },
+                      "chapters": {
+                        "scalar": true
+                      },
+                      "pages": {
+                        "scalar": true
+                      },
+                      "errors": {
+                        "list": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "last_push_summary": {
+                "variants": [
+                  {
+                    "fields": {
+                      "created": {
+                        "scalar": true
+                      },
+                      "updated": {
+                        "scalar": true
+                      },
+                      "skipped": {
+                        "scalar": true
+                      },
+                      "candidates": {
+                        "scalar": true
+                      },
+                      "conflicts": {
+                        "scalar": true
+                      },
+                      "remote_deleted": {
+                        "scalar": true
+                      },
+                      "failed": {
+                        "scalar": true
+                      },
+                      "total": {
+                        "scalar": true
+                      },
+                      "rate_limited": {
+                        "scalar": true
+                      },
+                      "shelves": {
+                        "scalar": true
+                      },
+                      "books": {
+                        "scalar": true
+                      },
+                      "chapters": {
+                        "scalar": true
+                      },
+                      "pages": {
+                        "scalar": true
+                      },
+                      "errors": {
+                        "list": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.integrations.book_stack.test.post": {
+    "method": "POST",
+    "path": "/api/v1/integrations/book-stack/test",
+    "routeName": "api.v1.integrations.book-stack.test",
+    "action": "App\\Modules\\Integration\\Controllers\\Api\\V1\\BookStackSyncController@test",
+    "permission": "integration.bookstack_manage",
+    "nativeAbilities": [
+      "integration.bookstack.run"
+    ],
+    "principalKinds": [
+      "employee",
+      "agent"
+    ],
+    "operationId": "testBookStackIntegration",
+    "description": "Probe the configured BookStack service and record its health result",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "configured": {
+                "scalar": true
+              },
+              "active": {
+                "scalar": true
+              },
+              "server": {
+                "scalar": true
+              },
+              "is_healthy": {
+                "scalar": true
+              },
+              "last_error": {
+                "scalar": true
+              },
+              "last_error_at": {
+                "scalar": true
+              },
+              "last_sync_at": {
+                "scalar": true
+              },
+              "last_pull_at": {
+                "scalar": true
+              },
+              "last_push_at": {
+                "scalar": true
+              },
+              "sync_interval_minutes": {
+                "scalar": true
+              },
+              "two_way_sync_enabled": {
+                "scalar": true
+              },
+              "automatic_inbound_sync_enabled": {
+                "scalar": true
+              },
+              "sync_mode": {
+                "scalar": true
+              },
+              "last_pull_summary": {
+                "variants": [
+                  {
+                    "fields": {
+                      "created": {
+                        "scalar": true
+                      },
+                      "updated": {
+                        "scalar": true
+                      },
+                      "skipped": {
+                        "scalar": true
+                      },
+                      "candidates": {
+                        "scalar": true
+                      },
+                      "conflicts": {
+                        "scalar": true
+                      },
+                      "remote_deleted": {
+                        "scalar": true
+                      },
+                      "failed": {
+                        "scalar": true
+                      },
+                      "total": {
+                        "scalar": true
+                      },
+                      "rate_limited": {
+                        "scalar": true
+                      },
+                      "shelves": {
+                        "scalar": true
+                      },
+                      "books": {
+                        "scalar": true
+                      },
+                      "chapters": {
+                        "scalar": true
+                      },
+                      "pages": {
+                        "scalar": true
+                      },
+                      "errors": {
+                        "list": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              "last_push_summary": {
+                "variants": [
+                  {
+                    "fields": {
+                      "created": {
+                        "scalar": true
+                      },
+                      "updated": {
+                        "scalar": true
+                      },
+                      "skipped": {
+                        "scalar": true
+                      },
+                      "candidates": {
+                        "scalar": true
+                      },
+                      "conflicts": {
+                        "scalar": true
+                      },
+                      "remote_deleted": {
+                        "scalar": true
+                      },
+                      "failed": {
+                        "scalar": true
+                      },
+                      "total": {
+                        "scalar": true
+                      },
+                      "rate_limited": {
+                        "scalar": true
+                      },
+                      "shelves": {
+                        "scalar": true
+                      },
+                      "books": {
+                        "scalar": true
+                      },
+                      "chapters": {
+                        "scalar": true
+                      },
+                      "pages": {
+                        "scalar": true
+                      },
+                      "errors": {
+                        "list": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
   "nexum.org.knowledge.lookups.get": {
     "method": "GET",
     "path": "/api/v1/knowledge/lookups",

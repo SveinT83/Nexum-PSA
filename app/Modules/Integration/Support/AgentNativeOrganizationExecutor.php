@@ -152,7 +152,7 @@ final class AgentNativeOrganizationExecutor
 
         $tokenId = explode('|', substr($authorization, 7), 2)[0];
 
-        return self::readResponse($outer, self::dispatch($inner, $router, $tokenId), $authorization);
+        return self::readResponse($outer, self::dispatch($inner, $router, $tokenId), $authorization, $fixed);
     }
 
     private static function bearer(Request $outer): ?string
@@ -266,7 +266,7 @@ final class AgentNativeOrganizationExecutor
         }
     }
 
-    private static function readResponse(Request $outer, Response $response, string $authorization): array
+    private static function readResponse(Request $outer, Response $response, string $authorization, array $operation): array
     {
         $status = $response->getStatusCode();
         $headers = [];
@@ -303,6 +303,9 @@ final class AgentNativeOrganizationExecutor
             return ['status' => $status >= 400 ? $status : 502, 'headers' => [], 'body' => ['message' => 'The native API returned an unavailable response.']];
         }
 
+        if ($status === 422 && AgentNativeOrganizationTools::isBookStackCommand($operation) && is_array($body['data'] ?? null)) {
+            return ['status' => $status, 'headers' => $headers, 'body' => Arr::only($body, ['data'])];
+        }
         return ['status' => $status, 'headers' => $headers, 'body' => $status >= 400 ? Arr::only($body, ['message', 'errors', 'code']) : $body];
     }
 }

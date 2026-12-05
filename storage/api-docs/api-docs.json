@@ -74489,6 +74489,197 @@
                 "security": []
             }
         },
+        "/api/v1/integrations/book-stack/status": {
+            "get": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Read the locally recorded BookStack installation status without contacting the provider",
+                "operationId": "getBookStackIntegrationStatus",
+                "responses": {
+                    "200": {
+                        "description": "BookStack installation status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.read"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/test": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Probe the configured BookStack service and record its health result",
+                "operationId": "testBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Persisted healthy status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Persisted unhealthy status or installation configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/pull": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Import from the configured BookStack service using the native sync workflow",
+                "operationId": "pullBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Pull outcome and current status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Pull completed with failures or did not pass installation configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/push": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Publish previously selected Knowledge content through the configured two-way sync",
+                "operationId": "pushBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Push outcome and current status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Push completed with failed or skipped records, or did not pass configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
+            }
+        },
         "/api/v1/agent-access/readiness": {
             "get": {
                 "tags": [
@@ -194436,6 +194627,203 @@
                 },
                 "type": "object"
             },
+            "BookStackIntegrationSyncSummary": {
+                "properties": {
+                    "created": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "updated": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "skipped": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "candidates": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "conflicts": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "remote_deleted": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "failed": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "rate_limited": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "shelves": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "books": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "chapters": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "pages": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationStatus": {
+                "required": [
+                    "configured",
+                    "active",
+                    "server",
+                    "is_healthy",
+                    "last_error",
+                    "last_error_at",
+                    "last_sync_at",
+                    "last_pull_at",
+                    "last_push_at",
+                    "sync_interval_minutes",
+                    "two_way_sync_enabled",
+                    "automatic_inbound_sync_enabled",
+                    "sync_mode",
+                    "last_pull_summary",
+                    "last_push_summary"
+                ],
+                "properties": {
+                    "configured": {
+                        "type": "boolean"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "server": {
+                        "description": "Configured provider base URL.",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_healthy": {
+                        "type": "boolean"
+                    },
+                    "last_error": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_error_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_sync_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_pull_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_push_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "sync_interval_minutes": {
+                        "type": "integer",
+                        "nullable": true,
+                        "maximum": 1440,
+                        "minimum": 1
+                    },
+                    "two_way_sync_enabled": {
+                        "type": "boolean"
+                    },
+                    "automatic_inbound_sync_enabled": {
+                        "type": "boolean"
+                    },
+                    "sync_mode": {
+                        "type": "string",
+                        "enum": [
+                            "pull_only",
+                            "two_way"
+                        ]
+                    },
+                    "last_pull_summary": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "last_push_summary": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationStatusResponse": {
+                "required": [
+                    "data"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BookStackIntegrationStatus"
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationSyncResponse": {
+                "required": [
+                    "data"
+                ],
+                "properties": {
+                    "data": {
+                        "required": [
+                            "summary",
+                            "status"
+                        ],
+                        "properties": {
+                            "summary": {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/BookStackIntegrationStatus"
+                            }
+                        },
+                        "type": "object",
+                        "additionalProperties": false
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
             "DomainApiAuditReadback": {
                 "properties": {
                     "id": {
@@ -246929,6 +247317,10 @@
         {
             "name": "Intake",
             "description": "Intake"
+        },
+        {
+            "name": "Integration",
+            "description": "Integration"
         },
         {
             "name": "Knowledge",
