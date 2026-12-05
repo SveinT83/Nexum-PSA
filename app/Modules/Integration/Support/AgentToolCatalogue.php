@@ -29,19 +29,25 @@ final class AgentToolCatalogue
         ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentManualAssets::reads() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
             + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions() + AgentEconomyOrders::reads()
             + AgentCalendarTools::reads() + AgentStoragePurchases::definitions() + AgentTaskTemplates::definitions() + AgentSignalRecords::definitions()
-            + AgentMarketingRecords::definitions()
+            + AgentMarketingRecords::definitions() + AgentRelationshipRecords::definitions()
             + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
-            + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions()
+            + AgentTicketTimeMaintenance::definitions()
+            + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions() + AgentTicketHistory::definitions()
+            + AgentCommercialCatalog::definitions() + AgentNativeOrganizationTools::definitions() + AgentClientWorkspaceReads::definitions()
             + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads() + AgentDocumentationRecords::reads()
-            + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentLicenceRecords::definitions()
+            + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentCommercialCommunication::reads() + AgentLicenceRecords::definitions()
             + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions()
             + AgentPublicDiscovery::definitions() + AgentClientTimeUsage::definitions() + AgentQuickTimebankTools::definitions()
-            + AgentContacts::reads() + AgentBusinessCommands::definitions();
+            + AgentContacts::reads() + AgentTicketCosts::reads() + AgentTaskClassification::definitions() + AgentSalesQuoteDraftTools::reads()
+            + AgentBusinessCommands::definitions();
     }
 
     /** @param array{permission: string, pack: string, description: string, fields: array<string,string>} $definition */
     public static function contract(string $name, array $definition): array
     {
+        if ($definition['pack'] === AgentNativeOrganizationTools::PACKAGE) {
+            return AgentNativeOrganizationTools::contract($name);
+        }
         $properties = [];
         $required = [];
         foreach ($definition['fields'] as $field => $kind) {
@@ -65,6 +71,7 @@ final class AgentToolCatalogue
                 'quote_discount_type' => ['type' => 'string', 'enum' => ['amount', 'percent']],
                 'quote_cadence' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES)],
                 'sales_local_activity_type' => ['type' => 'string', 'enum' => AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES],
+                'contract_communication_kind' => ['type' => 'string', 'enum' => AgentCommercialCommunication::KINDS],
                 'lead_type' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Actions\EnsureSalesDefaults::TYPES)],
                 'lead_temperature' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
                 'lead_estimate' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 1000000],
@@ -78,6 +85,15 @@ final class AgentToolCatalogue
                 'contact_type' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Contact\Support\ContactSettings::CONTACT_TYPE_OPTIONS)],
                 'contact_relation' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Contact\Support\ContactSettings::RELATION_OPTIONS)],
                 'client_time_note' => ['type' => ['string', 'null'], 'maxLength' => 2000],
+                'ticket_rate_key' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 100],
+                'ticket_invoice_text' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 2000],
+                'nullable_ticket_invoice_text' => ['type' => ['string', 'null'], 'maxLength' => 2000],
+                'nullable_ticket_rate_key' => ['type' => ['string', 'null'], 'maxLength' => 100],
+                'ticket_time_delete_preview' => ['type' => 'string', 'maxLength' => 8192],
+                'ticket_time_delete_key' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9_.:-]{8,100}$'],
+                'ticket_cost_quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100000],
+                'ticket_cost_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999999.99],
+                'ticket_cost_currency' => ['type' => 'string', 'pattern' => '^[A-Za-z]{3}$'],
                 'client_time_rate' => ['type' => 'string', 'maxLength' => 50,
                     'pattern' => '^(?:(?:contract|global):[1-9][0-9]{0,17}|contract-fallback:[1-9][0-9]{0,17}:[1-9][0-9]{0,17})$'],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],
@@ -129,8 +145,13 @@ final class AgentToolCatalogue
         }
         $write = $name === 'nexum.tickets.add_internal_note' || ($definition['write'] ?? false);
 
-        return ['name' => $name, 'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit customer grant.',
-            'inputSchema' => ['type' => 'object', 'properties' => $properties, 'required' => $required, 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => ($definition['destructive'] ?? false) || in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost', 'nexum.quotes.delete_line', 'nexum.leads.classify', AgentTimebankCommands::APPLY], true), 'idempotentHint' => true, 'openWorldHint' => in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply', AgentExternalTicketCommands::ESCALATE], true)]];
+        $scope = $definition['scope'] ?? 'customer';
+
+        return ['name' => $name, 'scope' => $scope, ...(($definition['nativeAuthorization'] ?? false) ? ['nativeAuthorization' => true] : []),
+            'description' => $definition['description'].' Requires '.$definition['permission'].' and an explicit '.$scope.' grant.',
+            'inputSchema' => ['type' => 'object', 'properties' => $properties ?: new \stdClass, 'required' => $required, 'additionalProperties' => false],
+            'annotations' => ['readOnlyHint' => ! $write, 'destructiveHint' => ($definition['destructive'] ?? false) || in_array($name, ['nexum.tickets.assign', 'nexum.tickets.close', 'nexum.tickets.transition', 'nexum.opportunities.mark_lost', 'nexum.quotes.delete_line', 'nexum.leads.classify', AgentTimebankCommands::APPLY], true),
+                'idempotentHint' => $definition['idempotent'] ?? true,
+                'openWorldHint' => ($definition['openWorld'] ?? false) || in_array($name, ['nexum.tickets.assign', 'nexum.tickets.reply', AgentExternalTicketCommands::ESCALATE], true)]];
     }
 }

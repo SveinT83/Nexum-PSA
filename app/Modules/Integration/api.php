@@ -14,6 +14,7 @@ Route::prefix('agent-access')->name('agent-access.')->middleware('throttle:120,1
     Route::get('catalogue', [AgentAccessController::class, 'catalogue'])->name('catalogue');
     Route::get('packages', [AgentAccessRequestController::class, 'packages'])->name('packages');
     Route::post('requests', [AgentAccessRequestController::class, 'store'])->name('requests.store');
+    Route::post('organization-requests', [AgentAccessRequestController::class, 'storeOrganization'])->name('organization-requests.store');
     Route::get('requests/{id}', [AgentAccessRequestController::class, 'show'])->whereUuid('id')->name('requests.show');
     Route::post('requests/{id}/{action}', [AgentAccessRequestController::class, 'transition'])
         ->whereUuid('id')->whereIn('action', ['approve', 'apply'])->name('requests.transition');

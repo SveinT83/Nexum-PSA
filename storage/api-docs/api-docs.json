@@ -74753,6 +74753,91 @@
                 ]
             }
         },
+        "/api/v1/agent-access/organization-requests": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Propose an organization-wide grant or revocation for one named tool",
+                "description": "The server derives organization and environment from the authenticated binding. Approval and provisioning use the request UUID.",
+                "operationId": "agentAccessOrganizationGrant",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentAccessOrganizationRequestInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request recorded",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessRequestRecord"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity or request authority denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable in this organization and environment"
+                    },
+                    "409": {
+                        "description": "Request UUID conflicts with the recorded request"
+                    },
+                    "422": {
+                        "description": "Invalid tool, expiry or input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/agent-access/requests/{id}": {
             "get": {
                 "tags": [
@@ -83557,7 +83642,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -83966,7 +84051,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -125168,7 +125253,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -125246,7 +125331,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125326,7 +125411,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125414,7 +125499,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -125434,13 +125519,6 @@
                             "type": "string",
                             "maxLength": 200,
                             "minLength": 8
-                        }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
                         }
                     }
                 ],
@@ -125492,7 +125570,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125581,7 +125659,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -125667,7 +125745,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -125753,7 +125831,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125804,7 +125882,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125855,7 +125933,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -125915,7 +125993,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126052,7 +126130,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -126072,13 +126150,6 @@
                             "type": "string",
                             "maxLength": 200,
                             "minLength": 8
-                        }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
                         }
                     }
                 ],
@@ -126130,7 +126201,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126191,7 +126262,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -126277,7 +126348,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -126346,7 +126417,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -126432,7 +126503,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126520,7 +126591,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126581,7 +126652,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126670,7 +126741,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126751,7 +126822,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126812,7 +126883,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126907,7 +126978,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -126985,7 +127056,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127122,7 +127193,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -127200,7 +127271,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127303,7 +127374,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -127389,7 +127460,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127477,7 +127548,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127565,7 +127636,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127633,7 +127704,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127694,7 +127765,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127790,7 +127861,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127888,7 +127959,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -127994,7 +128065,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128062,7 +128133,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128150,7 +128221,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128246,7 +128317,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128342,7 +128413,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128493,7 +128564,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128567,7 +128638,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128634,7 +128705,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -128712,7 +128783,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128763,7 +128834,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128914,7 +128985,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -128975,7 +129046,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129053,7 +129124,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129149,7 +129220,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129245,7 +129316,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129333,7 +129404,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129421,7 +129492,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129537,7 +129608,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129615,7 +129686,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129703,7 +129774,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129781,7 +129852,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -129890,7 +129961,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -129968,7 +130039,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130019,7 +130090,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130099,7 +130170,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130160,7 +130231,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -130246,7 +130317,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130307,7 +130378,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130395,7 +130466,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130483,7 +130554,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130571,7 +130642,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130659,7 +130730,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130755,7 +130826,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130841,7 +130912,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -130937,7 +131008,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131023,7 +131094,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131109,7 +131180,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131260,7 +131331,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131355,7 +131426,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131416,7 +131487,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131467,7 +131538,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -131487,13 +131558,6 @@
                             "type": "string",
                             "maxLength": 200,
                             "minLength": 8
-                        }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
                         }
                     }
                 ],
@@ -131545,7 +131609,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -131576,13 +131640,6 @@
                             "maxLength": 200,
                             "minLength": 8
                         }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
-                        }
                     }
                 ],
                 "requestBody": {
@@ -131633,7 +131690,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -131662,13 +131719,6 @@
                             "maxLength": 200,
                             "minLength": 8
                         }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
-                        }
                     }
                 ],
                 "requestBody": {
@@ -131719,7 +131769,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -158283,6 +158333,14 @@
                 "responses": {
                     "201": {
                         "description": "Persisted domain result",
+                        "headers": {
+                            "ETag": {
+                                "description": "Current workflow draft revision for conditional publication",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -158471,6 +158529,14 @@
                 "responses": {
                     "200": {
                         "description": "Persisted domain result",
+                        "headers": {
+                            "ETag": {
+                                "description": "Current workflow draft revision for conditional publication",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -158578,6 +158644,14 @@
                 "responses": {
                     "200": {
                         "description": "Persisted domain result",
+                        "headers": {
+                            "ETag": {
+                                "description": "Current workflow draft revision for conditional publication",
+                                "schema": {
+                                    "type": "string"
+                                }
+                            }
+                        },
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -158662,7 +158736,7 @@
                 "tags": [
                     "Tickets"
                 ],
-                "description": "Uses the same domain actions, current actor rights and object checks as the browser. Full workflow administration requires ticket.manage_workflows; publishing and migrations require their independent rights. GET catalog reads persisted email templates and does not initialize defaults. Each successful publish creates an immutable version; read back versions before repeating an uncertain publish.",
+                "description": "Uses the same domain actions, current actor rights and object checks as the browser. Full workflow administration requires ticket.manage_workflows; publishing and migrations require their independent rights. GET catalog reads persisted email templates and does not initialize defaults. Each successful publish creates an immutable version; provide the current draft ETag in If-Match to prevent publishing a changed draft.",
                 "operationId": "ticketTicketWorkflowDefinitionControllerpublishPost",
                 "parameters": [
                     {
@@ -158671,6 +158745,15 @@
                         "required": true,
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "ETag of the workflow draft reviewed for publication",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 ],
@@ -158732,6 +158815,9 @@
                                 }
                             }
                         }
+                    },
+                    "412": {
+                        "description": "The reviewed workflow draft revision changed"
                     },
                     "422": {
                         "description": "Authentication, current permission, context, stale state or validation failure",
@@ -193447,6 +193533,13 @@
                     "description": {
                         "type": "string"
                     },
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "customer",
+                            "organization"
+                        ]
+                    },
                     "inputSchema": {
                         "description": "JSON Schema for the named tool",
                         "type": "object"
@@ -193501,6 +193594,19 @@
                     },
                     "permission": {
                         "type": "string"
+                    },
+                    "additional_permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "customer",
+                            "organization"
+                        ]
                     }
                 },
                 "type": "object"
@@ -193567,6 +193673,42 @@
                 "type": "object",
                 "additionalProperties": false
             },
+            "AgentAccessOrganizationRequestInput": {
+                "required": [
+                    "request_id",
+                    "target_id",
+                    "tool_name",
+                    "operation"
+                ],
+                "properties": {
+                    "request_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "target_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "tool_name": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "operation": {
+                        "type": "string",
+                        "enum": [
+                            "grant",
+                            "revoke"
+                        ]
+                    },
+                    "grant_expires_at": {
+                        "description": "Optional bound for a grant. The target identity expiry is the maximum.",
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
             "AgentAccessRequestRecord": {
                 "required": [
                     "id",
@@ -193601,6 +193743,30 @@
                     },
                     "client_id": {
                         "type": "integer",
+                        "nullable": true
+                    },
+                    "scope": {
+                        "type": "string",
+                        "enum": [
+                            "customer",
+                            "organization"
+                        ]
+                    },
+                    "organization_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "environment": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "target_tool": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "grant_expires_at": {
+                        "type": "string",
                         "nullable": true
                     },
                     "operation": {
@@ -230327,38 +230493,59 @@
                 "additionalProperties": false
             },
             "StorageApiRequestBoxesStore": {
+                "required": [
+                    "warehouse_id",
+                    "barcode_type",
+                    "status"
+                ],
                 "properties": {
                     "warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 1
                     },
                     "room_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "code_human": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 32
                     },
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 120
                     },
                     "barcode_value": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "barcode_type": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "QR",
+                            "EAN13",
+                            "CODE128"
+                        ]
                     },
                     "status": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "in_stock",
+                            "in_transit",
+                            "loaned",
+                            "at_customer",
+                            "lost",
+                            "retired"
+                        ]
                     },
                     "placement_note": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 512
                     },
                     "is_active": {
                         "type": "boolean"
@@ -230371,35 +230558,51 @@
                 "properties": {
                     "warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 1
                     },
                     "room_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "code_human": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 32
                     },
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 120
                     },
                     "barcode_value": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "barcode_type": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "QR",
+                            "EAN13",
+                            "CODE128"
+                        ]
                     },
                     "status": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "in_stock",
+                            "in_transit",
+                            "loaned",
+                            "at_customer",
+                            "lost",
+                            "retired"
+                        ]
                     },
                     "placement_note": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 512
                     },
                     "is_active": {
                         "type": "boolean"
@@ -230407,6 +230610,19 @@
                 },
                 "type": "object",
                 "additionalProperties": false
+            },
+            "StorageApiStockDecimalInput": {
+                "anyOf": [
+                    {
+                        "type": "number",
+                        "nullable": true,
+                        "minimum": 0
+                    },
+                    {
+                        "description": "A numeric decimal string accepted by the native validator.",
+                        "type": "string"
+                    }
+                ]
             },
             "StorageApiRequestItemsStore": {
                 "required": [
@@ -230417,55 +230633,67 @@
                 "properties": {
                     "warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 1
                     },
                     "room_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "box_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "manufacturer_vendor_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "primary_vendor_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "supplier_sku": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "supplier_purchase_url": {
                         "type": "string",
-                        "nullable": true
+                        "format": "uri",
+                        "nullable": true,
+                        "maxLength": 2048
                     },
                     "supplier_currency": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 3,
+                        "minLength": 3
                     },
                     "supplier_lead_time_days": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "supplier_moq": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "supplier_pack_size": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "sku": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 100
                     },
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 255
                     },
                     "short_description": {
                         "type": "string",
@@ -230477,27 +230705,25 @@
                     },
                     "manufacturer_part_number": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "ean_number": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 100
                     },
                     "purchase_price": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "markup_percent": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "sale_price": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "vat_rate": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "has_serials": {
                         "type": "boolean"
@@ -230513,27 +230739,33 @@
                     },
                     "default_warranty_months": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "reorder_point": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "target_level": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "lead_time_days": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "moq": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "initial_quantity": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "should_order": {
                         "type": "boolean"
@@ -230546,7 +230778,10 @@
                     },
                     "status": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "active",
+                            "inactive"
+                        ]
                     }
                 },
                 "type": "object",
@@ -230556,55 +230791,67 @@
                 "properties": {
                     "warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 1
                     },
                     "room_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "box_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "manufacturer_vendor_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "primary_vendor_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "supplier_sku": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "supplier_purchase_url": {
                         "type": "string",
-                        "nullable": true
+                        "format": "uri",
+                        "nullable": true,
+                        "maxLength": 2048
                     },
                     "supplier_currency": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 3,
+                        "minLength": 3
                     },
                     "supplier_lead_time_days": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "supplier_moq": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "supplier_pack_size": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "sku": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 100
                     },
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 255
                     },
                     "short_description": {
                         "type": "string",
@@ -230616,27 +230863,25 @@
                     },
                     "manufacturer_part_number": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 255
                     },
                     "ean_number": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 100
                     },
                     "purchase_price": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "markup_percent": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "sale_price": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "vat_rate": {
-                        "type": "string",
-                        "nullable": true
+                        "$ref": "#/components/schemas/StorageApiStockDecimalInput"
                     },
                     "has_serials": {
                         "type": "boolean"
@@ -230652,23 +230897,28 @@
                     },
                     "default_warranty_months": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "reorder_point": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "target_level": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "lead_time_days": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 0
                     },
                     "moq": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "should_order": {
                         "type": "boolean"
@@ -230681,7 +230931,10 @@
                     },
                     "status": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "active",
+                            "inactive"
+                        ]
                     }
                 },
                 "type": "object",
@@ -230693,12 +230946,10 @@
                 ],
                 "properties": {
                     "delta": {
-                        "type": "integer",
-                        "nullable": true
+                        "type": "integer"
                     },
                     "adjustment_mode": {
                         "type": "string",
-                        "nullable": true,
                         "enum": [
                             "set",
                             "increase",
@@ -230707,15 +230958,17 @@
                     },
                     "quantity": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 0
                     },
                     "reason": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 100,
+                        "minLength": 1
                     },
                     "note": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 1000
                     }
                 },
                 "type": "object",
@@ -231047,7 +231300,7 @@
                 "properties": {
                     "default_warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "minimum": 1
                     }
                 },
                 "type": "object",
@@ -231328,14 +231581,19 @@
                 "additionalProperties": false
             },
             "StorageApiRequestWarehousesStore": {
+                "required": [
+                    "name"
+                ],
                 "properties": {
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 255,
+                        "minLength": 1
                     },
                     "code": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 50
                     },
                     "address": {
                         "type": "string",
@@ -231356,11 +231614,13 @@
                 "properties": {
                     "name": {
                         "type": "string",
-                        "nullable": true
+                        "maxLength": 255,
+                        "minLength": 1
                     },
                     "code": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 50
                     },
                     "address": {
                         "type": "string",

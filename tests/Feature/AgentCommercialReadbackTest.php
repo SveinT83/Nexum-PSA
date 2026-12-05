@@ -121,8 +121,7 @@ final class AgentCommercialReadbackTest extends TestCase
         $call('nexum.contracts.item_defaults', $contract + ['service_id' => $service->id])->assertOk()->assertJsonPath('item.service_id', $service->id)
             ->assertJsonPath('item.name', 'Fixture timebank')->assertJsonMissingPath('item.cost_unit_price');
         $this->assertFalse($draft->items()->exists());
-        $call('nexum.contracts.delivery', $contract + ['delivery_id' => $delivery->id])->assertOk()->assertJsonPath('delivery.provider_submission_confirmed', true)
-            ->assertJsonPath('delivery.inbox_delivery_confirmed', false)->assertDontSee('private delivery payload');
-        $call('nexum.contracts.delivery', $contract + ['delivery_id' => $otherDelivery->id])->assertNotFound();
+        $call('nexum.contracts.delivery', $contract + ['delivery_id' => $delivery->id])->assertForbidden();
+        $call('nexum.contracts.delivery', $contract + ['delivery_id' => $otherDelivery->id])->assertForbidden();
     }
 }

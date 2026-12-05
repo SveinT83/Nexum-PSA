@@ -38,6 +38,20 @@ foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.conte
     DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id, 'tool' => $name]);
 }
 file_put_contents($dir.'/native-bearer', $token->plainTextToken);
+$actor->givePermissionTo(Permission::findOrCreate('taxonomy.view', 'web'));
+$actor->givePermissionTo(Permission::findOrCreate('taxonomy.manage_tags', 'web'));
+$native = $actor->createToken('disposable-native-taxonomy', ['taxonomy.create', 'taxonomy.read'], now()->addMinutes(10));
+file_put_contents($dir.'/native-taxonomy-bearer', $native->plainTextToken);
+foreach (['nexum.org.taxonomy.tags.store.post', 'nexum.org.taxonomy.tags.show.get'] as $name) {
+    $approval = (string) Str::uuid();
+    $org = ['organization_id' => config('agent-access.organization_id'), 'environment' => 'test'];
+    DB::table('mcp_access_requests')->insert($org + ['id' => $approval, 'requester_id' => $id, 'target_id' => $id,
+        'target_user_id' => $actor->id, 'target_kind' => 'agent', 'scope' => 'organization', 'package' => 'native_organization',
+        'target_tool' => $name, 'tools' => json_encode([$name], JSON_THROW_ON_ERROR), 'operation' => 'grant',
+        'status' => 'applied', 'expires_at' => now()->addMinutes(10), 'grant_expires_at' => now()->addMinutes(10)]);
+    DB::table('mcp_organization_tool_grants')->insert($org + ['principal_id' => $id, 'user_id' => $actor->id,
+        'principal_kind' => 'agent', 'request_id' => $approval, 'tool' => $name, 'expires_at' => now()->addMinutes(10)]);
+}
 if (getenv('NEXUM_E2E_KEYCLOAK')) {
     $employeeId = (string) Str::uuid();
     $employee = User::factory()->create(['status' => User::STATUS_ACTIVE]);

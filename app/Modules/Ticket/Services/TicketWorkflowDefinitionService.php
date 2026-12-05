@@ -65,13 +65,21 @@ class TicketWorkflowDefinitionService
         ];
     }
 
-    public function publish(TicketWorkflow $workflow, ?User $actor = null): TicketWorkflowVersion
+    public function draftETag(TicketWorkflow $workflow, array $definition): string
     {
-        $definition = $this->fromWorkflow($workflow);
-        $this->validate($definition, $workflow);
+        $revision = $workflow->only(['id', 'name', 'slug', 'description', 'is_active', 'is_default', 'sort_order', 'published_version_id']);
 
-        return DB::transaction(function () use ($workflow, $actor, $definition): TicketWorkflowVersion {
+        return '"'.hash('sha256', json_encode([$revision, $definition], JSON_THROW_ON_ERROR)).'"';
+    }
+
+    public function publish(TicketWorkflow $workflow, ?User $actor = null, ?string $expectedDraft = null): TicketWorkflowVersion
+    {
+        return DB::transaction(function () use ($workflow, $actor, $expectedDraft): TicketWorkflowVersion {
             $locked = TicketWorkflow::query()->lockForUpdate()->findOrFail($workflow->id);
+            $definition = $this->fromWorkflow($locked);
+            abort_if($expectedDraft !== null && ! hash_equals($this->draftETag($locked, $definition), $expectedDraft),
+                412, 'The workflow draft has changed. Read its latest definition before publishing.');
+            $this->validate($definition, $locked);
             $nextVersion = ((int) $locked->versions()->max('version')) + 1;
 
             $version = $locked->versions()->create([
