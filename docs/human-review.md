@@ -1,5 +1,21 @@
 # Human Review Register
 
+## HR-2026-12-05-PSA-COMPOSER-MAINTENANCE — Compatible dependency refresh
+
+**Status:** Pending human verification. This separate Dev candidate follows the security release in #424. The package constraints, supported PHP floor and personal authentication model remain unchanged. The release owner tracks operator acceptance here before promotion.
+
+The lock was solved independently with PHP 8.2.36 and against the declared PHP 8.2.0 floor. Both resolved the same package versions and source revisions. The candidate updates 78 packages, installs two transitive dependencies and removes one. It updates 16 direct packages. Fortify stays on the Google2FA 8-compatible line. L5-Swagger upgrades to 11.4.1 and swagger-php to 6.13.0. Later 6.x versions change the generated nullable representation across existing public request and response contracts. On this candidate the full descriptor generated with 6.13.0 matched the previous descriptor byte for byte. Spatie Backup and Pint remain PHP 8.2-compatible, and ZipStream stays at 3.1.2. A full solve on PHP 8.3 without these boundaries would include transitive major changes and would raise the runtime floor.
+
+All 79 affected pre-existing Dev packages were compared to the preceding official dependency distributions. The single local change was the temporary October Brotli restriction in Guzzle. Debian lists the installed Dev package `libbrotli1 1.0.9-2+deb12u1` as fixed for CVE-2026-111497. Package integrity passed. Every inspected PHP process, including all six FPM processes, mapped the installed decoder inode with no old, foreign or unreadable mapping. The documented condition for retiring the temporary handler is met. The preceding vendor tree, including the guard, is the rollback unit. [Debian security tracker](https://security-tracker.debian.org/tracker/CVE-2026-111497)
+
+VM169's operating-system fix is Ubuntu `libbrotli1 1.1.0-2ubuntu0.1`. Both FPM processes and the queue worker mapped the verified installed decoder inode. The active VM169 release and security candidate #426 contain the same original Guzzle handler. An isolated production-only installation of this broader lock passed both Composer platform checks and autoload on PHP 8.3.6. [Ubuntu security notice](https://ubuntu.com/security/CVE-2026-111497)
+
+The complete regression for the 684-tool Dev integration accounted for all 4,122 unique tests and 117,582 assertions. There were 4,121 passes and one conditional UserSecurity provider skip. The skipped SSO case passed separately with the installed optional provider and 17 assertions. Five release-operator tests passed. The actual PHP 8.2 smoke suite accounted for 68 tests with 1,089 assertions and the same conditional skip. A local Spatie file-only backup and restore reproduced the checksum of the synthetic input. Both lock audits reported zero advisories and abandoned packages.
+
+**Manual checks:** Verify an employee login with the existing second factor, stateful authorization, logout and revocation. Verify restore from an approved backup, Excel/PDF output, the API documentation viewer and representative API contracts with controlled data. Check the operational health display, existing queue and realtime service. Record reviewer, release and results before marking this entry Reviewed.
+
+**Recovery:** Retain the preceding release, vendor and release-local caches. Verify the shared production contract and any release overlays before an authorized future promotion. The dedicated #426 security promotion follows its existing review and rollback procedure.
+
 ## HR-2026-12-03-PSA-COMPOSER-420 — Shared PHP dependency update
 
 **Status:** Pending human verification. Svein approved preparing the dedicated Dev PR and running the complete regression on 3 December 2026. The change owner tracks evidence in [PSA #420](https://github.com/SveinT83/Nexum-PSA/issues/420).
