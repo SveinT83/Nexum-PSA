@@ -62,6 +62,7 @@ use App\Modules\Integration\Support\AgentTicketDocumentation;
 use App\Modules\Integration\Support\AgentTicketLinkedRecords;
 use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Integration\Support\AgentTicketReadState;
+use App\Modules\Integration\Support\AgentTicketDetailUpdates;
 use App\Modules\Integration\Support\AgentTicketRecords;
 use App\Modules\Integration\Support\AgentTicketReplyDraft;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
@@ -114,7 +115,7 @@ final class AgentAccessController extends Controller
         $clientWorkspace = AgentClientWorkspaceReads::operations();
         $nativeCustomerTools = $clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
             + AgentLicenceProviderTools::definitions() + AgentTicketReplyDraft::definitions() + AgentTicketReadState::nativeFilterDefinitions()
-            + AgentSignalRecords::contactDefinitions() + AgentKnowledgeBookStackStatus::definitions();
+            + AgentSignalRecords::contactDefinitions() + AgentKnowledgeBookStackStatus::definitions() + AgentTicketDetailUpdates::nativeFilterDefinitions();
         $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools + AgentCommercialDeliveryReceipt::definitions()
             + AgentContractAttestationPreview::definitions(), $allowed)
             ? AgentNativeOrganizationExecutor::catalogueFilter($request, $principal) : null;
@@ -151,6 +152,8 @@ final class AgentAccessController extends Controller
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketPlannedLineTools::grants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketReadState::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketReadState::visible($principal, $name)))
+                && ($definition['pack'] !== AgentTicketDetailUpdates::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketDetailUpdates::grants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentSignalRecords::CONTACT_PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentSignalRecords::contactGrants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketCosts::PACKAGE || AgentTicketCosts::permitted($request, $name))

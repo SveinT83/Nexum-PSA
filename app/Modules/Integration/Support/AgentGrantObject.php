@@ -42,7 +42,7 @@ final class AgentGrantObject
     public static function validate(string $tool, int $client, int $id, User $target): void
     {
         $definition = AgentToolCatalogue::definitions()[$tool];
-        if (in_array($definition['pack'], [AgentTicketTimeTools::PACKAGE, AgentTicketReadState::PACKAGE], true)) {
+        if (in_array($definition['pack'], [AgentTicketTimeTools::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketDetailUpdates::PACKAGE], true)) {
             AgentTicketTimeTools::ticket($client, $id, lock: true);
 
             return;

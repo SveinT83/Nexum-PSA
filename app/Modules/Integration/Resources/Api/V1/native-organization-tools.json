@@ -15261,6 +15261,1210 @@
       "additionalProperties": false
     }
   },
+  "nexum.org.knowledge.documentation_categories.index.get": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/documentation-categories",
+    "routeName": "api.v1.knowledge.documentation-categories.index",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationCategoryController@index",
+    "permission": "documentation.view|taxonomy.manage_categories",
+    "nativeAbilities": [
+      "knowledge.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-categories_index_get",
+    "description": "DocumentationCategory index",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "q",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "per_page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "category_id",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "category_slug",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "include_inactive",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "id": {
+                  "scalar": true
+                },
+                "revision": {
+                  "scalar": true
+                },
+                "parent_id": {
+                  "scalar": true
+                },
+                "name": {
+                  "scalar": true
+                },
+                "slug": {
+                  "scalar": true
+                },
+                "type": {
+                  "scalar": true
+                },
+                "description": {
+                  "scalar": true
+                },
+                "is_active": {
+                  "scalar": true
+                },
+                "templates_count": {
+                  "scalar": true
+                },
+                "parent": {
+                  "variants": [
+                    {
+                      "fields": {
+                        "id": {
+                          "scalar": true
+                        },
+                        "name": {
+                          "scalar": true
+                        },
+                        "slug": {
+                          "scalar": true
+                        }
+                      }
+                    }
+                  ]
+                },
+                "created_at": {
+                  "scalar": true
+                },
+                "updated_at": {
+                  "scalar": true
+                },
+                "links": {
+                  "fields": {
+                    "self": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "links": {
+            "fields": {
+              "first": {
+                "scalar": true
+              },
+              "last": {
+                "scalar": true
+              },
+              "prev": {
+                "scalar": true
+              },
+              "next": {
+                "scalar": true
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "from": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "path": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "to": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              },
+              "links": {
+                "list": {
+                  "fields": {
+                    "url": {
+                      "scalar": true
+                    },
+                    "label": {
+                      "scalar": true
+                    },
+                    "active": {
+                      "scalar": true
+                    },
+                    "page": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "category_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "category_slug": {
+              "type": "string"
+            },
+            "include_inactive": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_categories.store.post": {
+    "method": "POST",
+    "path": "/api/v1/knowledge/documentation-categories",
+    "routeName": "api.v1.knowledge.documentation-categories.store",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationCategoryController@store",
+    "permission": "taxonomy.manage_categories",
+    "nativeAbilities": [
+      "knowledge.create"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-categories_store_post",
+    "description": "DocumentationCategory store",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "201": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "parent_id": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "templates_count": {
+                "scalar": true
+              },
+              "parent": {
+                "variants": [
+                  {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "slug": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                ]
+              },
+              "created_at": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "links": {
+                "fields": {
+                  "self": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      },
+      "202": {
+        "fields": {
+          "state": {
+            "scalar": true
+          },
+          "reconciliation_required": {
+            "scalar": true
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "parent_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "is_active": {
+                  "type": "boolean"
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            {}
+          ]
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_categories.show.get": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/documentation-categories/{category}",
+    "routeName": "api.v1.knowledge.documentation-categories.show",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationCategoryController@show",
+    "permission": "documentation.view|taxonomy.manage_categories",
+    "nativeAbilities": [
+      "knowledge.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-categories_show_get",
+    "description": "DocumentationCategory show",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "category",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "parent_id": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "templates_count": {
+                "scalar": true
+              },
+              "parent": {
+                "variants": [
+                  {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "slug": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                ]
+              },
+              "created_at": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "links": {
+                "fields": {
+                  "self": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "category"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_categories.update.patch": {
+    "method": "PATCH",
+    "path": "/api/v1/knowledge/documentation-categories/{category}",
+    "routeName": "api.v1.knowledge.documentation-categories.update",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationCategoryController@update",
+    "permission": "taxonomy.manage_categories",
+    "nativeAbilities": [
+      "knowledge.update"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-categories_update_patch",
+    "description": "DocumentationCategory update",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "category",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "parent_id": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "templates_count": {
+                "scalar": true
+              },
+              "parent": {
+                "variants": [
+                  {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "slug": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                ]
+              },
+              "created_at": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "links": {
+                "fields": {
+                  "self": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      },
+      "202": {
+        "fields": {
+          "state": {
+            "scalar": true
+          },
+          "reconciliation_required": {
+            "scalar": true
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "category"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "parent_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "is_active": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_categories.update.put": {
+    "method": "PUT",
+    "path": "/api/v1/knowledge/documentation-categories/{category}",
+    "routeName": "api.v1.knowledge.documentation-categories.update",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationCategoryController@update",
+    "permission": "taxonomy.manage_categories",
+    "nativeAbilities": [
+      "knowledge.update"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-categories_update_put",
+    "description": "DocumentationCategory update",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "category",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "parent_id": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "slug": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "templates_count": {
+                "scalar": true
+              },
+              "parent": {
+                "variants": [
+                  {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "slug": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                ]
+              },
+              "created_at": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "links": {
+                "fields": {
+                  "self": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      },
+      "202": {
+        "fields": {
+          "state": {
+            "scalar": true
+          },
+          "reconciliation_required": {
+            "scalar": true
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "category": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "category"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "parent_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "slug": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "is_active": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_templates.index.get": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/documentation-templates",
+    "routeName": "api.v1.knowledge.documentation-templates.index",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationTemplateController@index",
+    "permission": "documentation.view|documentation.manage_templates",
+    "nativeAbilities": [
+      "knowledge.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-templates_index_get",
+    "description": "DocumentationTemplate index",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "q",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "per_page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "category_id",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "category_slug",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "include_inactive",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "id": {
+                  "scalar": true
+                },
+                "category_id": {
+                  "scalar": true
+                },
+                "category": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "slug": {
+                      "scalar": true
+                    }
+                  }
+                },
+                "name": {
+                  "scalar": true
+                },
+                "fields": {
+                  "list": {
+                    "fields": {
+                      "Name": {
+                        "scalar": true
+                      },
+                      "labelName": {
+                        "scalar": true
+                      },
+                      "type": {
+                        "scalar": true
+                      },
+                      "layout": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                },
+                "is_active": {
+                  "scalar": true
+                },
+                "created_at": {
+                  "scalar": true
+                },
+                "updated_at": {
+                  "scalar": true
+                },
+                "links": {
+                  "fields": {
+                    "self": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "links": {
+            "fields": {
+              "first": {
+                "scalar": true
+              },
+              "last": {
+                "scalar": true
+              },
+              "prev": {
+                "scalar": true
+              },
+              "next": {
+                "scalar": true
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "from": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "path": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "to": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              },
+              "links": {
+                "list": {
+                  "fields": {
+                    "url": {
+                      "scalar": true
+                    },
+                    "label": {
+                      "scalar": true
+                    },
+                    "active": {
+                      "scalar": true
+                    },
+                    "page": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "q": {
+              "type": "string"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "category_id": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "category_slug": {
+              "type": "string"
+            },
+            "include_inactive": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.knowledge.documentation_templates.show.get": {
+    "method": "GET",
+    "path": "/api/v1/knowledge/documentation-templates/{documentationTemplate}",
+    "routeName": "api.v1.knowledge.documentation-templates.show",
+    "action": "App\\Modules\\Documentation\\Controllers\\Api\\V1\\DocumentationTemplateController@show",
+    "permission": "documentation.view|documentation.manage_templates",
+    "nativeAbilities": [
+      "knowledge.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "knowledge_documentation-templates_show_get",
+    "description": "DocumentationTemplate show",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "documentationTemplate",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "category_id": {
+                "scalar": true
+              },
+              "category": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "name": {
+                    "scalar": true
+                  },
+                  "slug": {
+                    "scalar": true
+                  }
+                }
+              },
+              "name": {
+                "scalar": true
+              },
+              "fields": {
+                "list": {
+                  "fields": {
+                    "Name": {
+                      "scalar": true
+                    },
+                    "labelName": {
+                      "scalar": true
+                    },
+                    "type": {
+                      "scalar": true
+                    },
+                    "layout": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "created_at": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "links": {
+                "fields": {
+                  "self": {
+                    "scalar": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "documentationTemplate": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "documentationTemplate"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
   "nexum.org.knowledge.lookups.get": {
     "method": "GET",
     "path": "/api/v1/knowledge/lookups",
@@ -16410,6 +17614,3805 @@
       "additionalProperties": false
     }
   },
+  "nexum.org.sales.quote_templates.catalog.get": {
+    "method": "GET",
+    "path": "/api/v1/sales/quote-template-catalog",
+    "routeName": "api.v1.sales.quote-templates.catalog",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@catalog",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesCatalogGet",
+    "description": "quote-templates catalog",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "target_types": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "customer_segments": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "source_types": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "sections": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "downstream_types": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "billing_cadences": {
+                "fields": {},
+                "values": {
+                  "fields": {
+                    "label": {
+                      "scalar": true
+                    },
+                    "summary_label": {
+                      "scalar": true
+                    },
+                    "unit": {
+                      "scalar": true
+                    },
+                    "suffix": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "option_group_types": {
+                "fields": {},
+                "values": {
+                  "scalar": true
+                }
+              },
+              "line_catalogs": {
+                "fields": {
+                  "service": {
+                    "list": {
+                      "fields": {
+                        "value": {
+                          "scalar": true
+                        },
+                        "label": {
+                          "scalar": true
+                        },
+                        "name": {
+                          "scalar": true
+                        },
+                        "description": {
+                          "scalar": true
+                        },
+                        "price": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "cost": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "vat": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "package": {
+                    "list": {
+                      "fields": {
+                        "value": {
+                          "scalar": true
+                        },
+                        "label": {
+                          "scalar": true
+                        },
+                        "name": {
+                          "scalar": true
+                        },
+                        "description": {
+                          "scalar": true
+                        },
+                        "price": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "cost": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "vat": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "time_rate": {
+                    "list": {
+                      "fields": {
+                        "value": {
+                          "scalar": true
+                        },
+                        "label": {
+                          "scalar": true
+                        },
+                        "name": {
+                          "scalar": true
+                        },
+                        "description": {
+                          "scalar": true
+                        },
+                        "price": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "cost": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "vat": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "storage_item": {
+                    "list": {
+                      "fields": {
+                        "value": {
+                          "scalar": true
+                        },
+                        "label": {
+                          "scalar": true
+                        },
+                        "name": {
+                          "scalar": true
+                        },
+                        "description": {
+                          "scalar": true
+                        },
+                        "price": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "cost": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        },
+                        "vat": {
+                          "variants": [
+                            {
+                              "scalar": true
+                            },
+                            {
+                              "scalar": true
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.index.get": {
+    "method": "GET",
+    "path": "/api/v1/sales/quote-templates",
+    "routeName": "api.v1.sales.quote-templates.index",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@index",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesIndexGet",
+    "description": "quote-templates index",
+    "parameters": [
+      {
+        "in": "query",
+        "name": "per_page",
+        "required": false
+      },
+      {
+        "in": "query",
+        "name": "page",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "list": {
+              "fields": {
+                "id": {
+                  "scalar": true
+                },
+                "template_key": {
+                  "scalar": true
+                },
+                "name": {
+                  "scalar": true
+                },
+                "description": {
+                  "scalar": true
+                },
+                "is_active": {
+                  "scalar": true
+                },
+                "target_type": {
+                  "scalar": true
+                },
+                "customer_segment": {
+                  "scalar": true
+                },
+                "intro_text": {
+                  "scalar": true
+                },
+                "scope_text": {
+                  "scalar": true
+                },
+                "assumptions_text": {
+                  "scalar": true
+                },
+                "exclusions_text": {
+                  "scalar": true
+                },
+                "next_steps_text": {
+                  "scalar": true
+                },
+                "revision": {
+                  "scalar": true
+                },
+                "lines_count": {
+                  "scalar": true
+                },
+                "option_groups_count": {
+                  "scalar": true
+                },
+                "acknowledgements_count": {
+                  "scalar": true
+                },
+                "updated_at": {
+                  "scalar": true
+                },
+                "seller_checklist": {
+                  "list": {
+                    "scalar": true
+                  }
+                },
+                "approval_policy_hints": {
+                  "list": {
+                    "scalar": true
+                  }
+                },
+                "option_groups": {
+                  "list": {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "type": {
+                        "scalar": true
+                      },
+                      "description": {
+                        "scalar": true
+                      },
+                      "min_select": {
+                        "scalar": true
+                      },
+                      "max_select": {
+                        "scalar": true
+                      },
+                      "sort_order": {
+                        "scalar": true
+                      },
+                      "lines_count": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                },
+                "lines": {
+                  "list": {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "option_group_id": {
+                        "scalar": true
+                      },
+                      "section": {
+                        "scalar": true
+                      },
+                      "sort_order": {
+                        "scalar": true
+                      },
+                      "billing_cadence": {
+                        "scalar": true
+                      },
+                      "sku": {
+                        "scalar": true
+                      },
+                      "name": {
+                        "scalar": true
+                      },
+                      "description": {
+                        "scalar": true
+                      },
+                      "quantity": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "unit": {
+                        "scalar": true
+                      },
+                      "unit_price_ex_vat": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "discount_value": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "discount_type": {
+                        "scalar": true
+                      },
+                      "vat_rate": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "line_total_ex_vat": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "vat_amount": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "line_total_inc_vat": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "is_required": {
+                        "scalar": true
+                      },
+                      "is_optional": {
+                        "scalar": true
+                      },
+                      "is_recommended": {
+                        "scalar": true
+                      },
+                      "customer_selected_by_default": {
+                        "scalar": true
+                      },
+                      "customer_quantity_editable": {
+                        "scalar": true
+                      },
+                      "min_customer_quantity": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "max_customer_quantity": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "customer_label": {
+                        "scalar": true
+                      },
+                      "source_type": {
+                        "scalar": true
+                      },
+                      "source_id": {
+                        "scalar": true
+                      },
+                      "downstream_type": {
+                        "scalar": true
+                      },
+                      "unit_cost_ex_vat": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "margin_amount": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "margin_percent": {
+                        "variants": [
+                          {
+                            "scalar": true
+                          },
+                          {
+                            "scalar": true
+                          }
+                        ]
+                      },
+                      "template_id": {
+                        "scalar": true
+                      },
+                      "option_group_name": {
+                        "scalar": true
+                      },
+                      "source_label": {
+                        "scalar": true
+                      },
+                      "template_option_group_id": {
+                        "scalar": true
+                      },
+                      "source_reference": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                },
+                "acknowledgements": {
+                  "list": {
+                    "fields": {
+                      "id": {
+                        "scalar": true
+                      },
+                      "quote_line_id": {
+                        "scalar": true
+                      },
+                      "template_line_id": {
+                        "scalar": true
+                      },
+                      "template_id": {
+                        "scalar": true
+                      },
+                      "line_name": {
+                        "scalar": true
+                      },
+                      "title": {
+                        "scalar": true
+                      },
+                      "body": {
+                        "scalar": true
+                      },
+                      "is_required": {
+                        "scalar": true
+                      },
+                      "sort_order": {
+                        "scalar": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "per_page": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.store.post": {
+    "method": "POST",
+    "path": "/api/v1/sales/quote-templates",
+    "routeName": "api.v1.sales.quote-templates.store",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@store",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesStorePost",
+    "description": "quote-templates store",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "201": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "template_key": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "target_type": {
+                "scalar": true
+              },
+              "customer_segment": {
+                "scalar": true
+              },
+              "intro_text": {
+                "scalar": true
+              },
+              "scope_text": {
+                "scalar": true
+              },
+              "assumptions_text": {
+                "scalar": true
+              },
+              "exclusions_text": {
+                "scalar": true
+              },
+              "next_steps_text": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "lines_count": {
+                "scalar": true
+              },
+              "option_groups_count": {
+                "scalar": true
+              },
+              "acknowledgements_count": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "seller_checklist": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "approval_policy_hints": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "option_groups": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "type": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "min_select": {
+                      "scalar": true
+                    },
+                    "max_select": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "lines_count": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "lines": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "option_group_id": {
+                      "scalar": true
+                    },
+                    "section": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "billing_cadence": {
+                      "scalar": true
+                    },
+                    "sku": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "scalar": true
+                    },
+                    "unit_price_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_value": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_type": {
+                      "scalar": true
+                    },
+                    "vat_rate": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "vat_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_inc_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "is_optional": {
+                      "scalar": true
+                    },
+                    "is_recommended": {
+                      "scalar": true
+                    },
+                    "customer_selected_by_default": {
+                      "scalar": true
+                    },
+                    "customer_quantity_editable": {
+                      "scalar": true
+                    },
+                    "min_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "max_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "customer_label": {
+                      "scalar": true
+                    },
+                    "source_type": {
+                      "scalar": true
+                    },
+                    "source_id": {
+                      "scalar": true
+                    },
+                    "downstream_type": {
+                      "scalar": true
+                    },
+                    "unit_cost_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_percent": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "option_group_name": {
+                      "scalar": true
+                    },
+                    "source_label": {
+                      "scalar": true
+                    },
+                    "template_option_group_id": {
+                      "scalar": true
+                    },
+                    "source_reference": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "acknowledgements": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "quote_line_id": {
+                      "scalar": true
+                    },
+                    "template_line_id": {
+                      "scalar": true
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "line_name": {
+                      "scalar": true
+                    },
+                    "title": {
+                      "scalar": true
+                    },
+                    "body": {
+                      "scalar": true
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "target_type": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "customer_segment": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "intro_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scope_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "assumptions_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "exclusions_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "next_steps_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "seller_checklist": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "seller_checklist_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approval_policy_hints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approval_policy_hints_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.destroy.delete": {
+    "method": "DELETE",
+    "path": "/api/v1/sales/quote-templates/{template}",
+    "routeName": "api.v1.sales.quote-templates.destroy",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@destroy",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesDestroyDelete",
+    "description": "quote-templates destroy",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "204": {
+        "fields": {}
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.show.get": {
+    "method": "GET",
+    "path": "/api/v1/sales/quote-templates/{template}",
+    "routeName": "api.v1.sales.quote-templates.show",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@show",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesShowGet",
+    "description": "quote-templates show",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "template_key": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "target_type": {
+                "scalar": true
+              },
+              "customer_segment": {
+                "scalar": true
+              },
+              "intro_text": {
+                "scalar": true
+              },
+              "scope_text": {
+                "scalar": true
+              },
+              "assumptions_text": {
+                "scalar": true
+              },
+              "exclusions_text": {
+                "scalar": true
+              },
+              "next_steps_text": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "lines_count": {
+                "scalar": true
+              },
+              "option_groups_count": {
+                "scalar": true
+              },
+              "acknowledgements_count": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "seller_checklist": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "approval_policy_hints": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "option_groups": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "type": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "min_select": {
+                      "scalar": true
+                    },
+                    "max_select": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "lines_count": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "lines": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "option_group_id": {
+                      "scalar": true
+                    },
+                    "section": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "billing_cadence": {
+                      "scalar": true
+                    },
+                    "sku": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "scalar": true
+                    },
+                    "unit_price_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_value": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_type": {
+                      "scalar": true
+                    },
+                    "vat_rate": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "vat_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_inc_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "is_optional": {
+                      "scalar": true
+                    },
+                    "is_recommended": {
+                      "scalar": true
+                    },
+                    "customer_selected_by_default": {
+                      "scalar": true
+                    },
+                    "customer_quantity_editable": {
+                      "scalar": true
+                    },
+                    "min_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "max_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "customer_label": {
+                      "scalar": true
+                    },
+                    "source_type": {
+                      "scalar": true
+                    },
+                    "source_id": {
+                      "scalar": true
+                    },
+                    "downstream_type": {
+                      "scalar": true
+                    },
+                    "unit_cost_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_percent": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "option_group_name": {
+                      "scalar": true
+                    },
+                    "source_label": {
+                      "scalar": true
+                    },
+                    "template_option_group_id": {
+                      "scalar": true
+                    },
+                    "source_reference": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "acknowledgements": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "quote_line_id": {
+                      "scalar": true
+                    },
+                    "template_line_id": {
+                      "scalar": true
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "line_name": {
+                      "scalar": true
+                    },
+                    "title": {
+                      "scalar": true
+                    },
+                    "body": {
+                      "scalar": true
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.update.put": {
+    "method": "PUT",
+    "path": "/api/v1/sales/quote-templates/{template}",
+    "routeName": "api.v1.sales.quote-templates.update",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@update",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesUpdatePut",
+    "description": "quote-templates update",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "template_key": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "is_active": {
+                "scalar": true
+              },
+              "target_type": {
+                "scalar": true
+              },
+              "customer_segment": {
+                "scalar": true
+              },
+              "intro_text": {
+                "scalar": true
+              },
+              "scope_text": {
+                "scalar": true
+              },
+              "assumptions_text": {
+                "scalar": true
+              },
+              "exclusions_text": {
+                "scalar": true
+              },
+              "next_steps_text": {
+                "scalar": true
+              },
+              "revision": {
+                "scalar": true
+              },
+              "lines_count": {
+                "scalar": true
+              },
+              "option_groups_count": {
+                "scalar": true
+              },
+              "acknowledgements_count": {
+                "scalar": true
+              },
+              "updated_at": {
+                "scalar": true
+              },
+              "seller_checklist": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "approval_policy_hints": {
+                "list": {
+                  "scalar": true
+                }
+              },
+              "option_groups": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "type": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "min_select": {
+                      "scalar": true
+                    },
+                    "max_select": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "lines_count": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "lines": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "option_group_id": {
+                      "scalar": true
+                    },
+                    "section": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    },
+                    "billing_cadence": {
+                      "scalar": true
+                    },
+                    "sku": {
+                      "scalar": true
+                    },
+                    "name": {
+                      "scalar": true
+                    },
+                    "description": {
+                      "scalar": true
+                    },
+                    "quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "unit": {
+                      "scalar": true
+                    },
+                    "unit_price_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_value": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "discount_type": {
+                      "scalar": true
+                    },
+                    "vat_rate": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "vat_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "line_total_inc_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "is_optional": {
+                      "scalar": true
+                    },
+                    "is_recommended": {
+                      "scalar": true
+                    },
+                    "customer_selected_by_default": {
+                      "scalar": true
+                    },
+                    "customer_quantity_editable": {
+                      "scalar": true
+                    },
+                    "min_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "max_customer_quantity": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "customer_label": {
+                      "scalar": true
+                    },
+                    "source_type": {
+                      "scalar": true
+                    },
+                    "source_id": {
+                      "scalar": true
+                    },
+                    "downstream_type": {
+                      "scalar": true
+                    },
+                    "unit_cost_ex_vat": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_amount": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "margin_percent": {
+                      "variants": [
+                        {
+                          "scalar": true
+                        },
+                        {
+                          "scalar": true
+                        }
+                      ]
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "option_group_name": {
+                      "scalar": true
+                    },
+                    "source_label": {
+                      "scalar": true
+                    },
+                    "template_option_group_id": {
+                      "scalar": true
+                    },
+                    "source_reference": {
+                      "scalar": true
+                    }
+                  }
+                }
+              },
+              "acknowledgements": {
+                "list": {
+                  "fields": {
+                    "id": {
+                      "scalar": true
+                    },
+                    "quote_line_id": {
+                      "scalar": true
+                    },
+                    "template_line_id": {
+                      "scalar": true
+                    },
+                    "template_id": {
+                      "scalar": true
+                    },
+                    "line_name": {
+                      "scalar": true
+                    },
+                    "title": {
+                      "scalar": true
+                    },
+                    "body": {
+                      "scalar": true
+                    },
+                    "is_required": {
+                      "scalar": true
+                    },
+                    "sort_order": {
+                      "scalar": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "is_active": {
+              "type": "boolean"
+            },
+            "target_type": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "customer_segment": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "intro_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scope_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "assumptions_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "exclusions_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "next_steps_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "seller_checklist": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "seller_checklist_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "approval_policy_hints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "approval_policy_hints_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.acknowledgements.store.post": {
+    "method": "POST",
+    "path": "/api/v1/sales/quote-templates/{template}/acknowledgements",
+    "routeName": "api.v1.sales.quote-templates.acknowledgements.store",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@storeAcknowledgement",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesAcknowledgementsStorePost",
+    "description": "quote-templates acknowledgements store",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "201": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "quote_line_id": {
+                "scalar": true
+              },
+              "template_line_id": {
+                "scalar": true
+              },
+              "template_id": {
+                "scalar": true
+              },
+              "line_name": {
+                "scalar": true
+              },
+              "title": {
+                "scalar": true
+              },
+              "body": {
+                "scalar": true
+              },
+              "is_required": {
+                "scalar": true
+              },
+              "sort_order": {
+                "scalar": true
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "template_line_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "title": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "is_required": {
+              "type": "boolean"
+            },
+            "sort_order": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "title",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.acknowledgements.destroy.delete": {
+    "method": "DELETE",
+    "path": "/api/v1/sales/quote-templates/{template}/acknowledgements/{acknowledgement}",
+    "routeName": "api.v1.sales.quote-templates.acknowledgements.destroy",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@destroyAcknowledgement",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesAcknowledgementsDestroyDelete",
+    "description": "quote-templates acknowledgements destroy",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "path",
+        "name": "acknowledgement",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "204": {
+        "fields": {}
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            },
+            "acknowledgement": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template",
+            "acknowledgement"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.lines.store.post": {
+    "method": "POST",
+    "path": "/api/v1/sales/quote-templates/{template}/lines",
+    "routeName": "api.v1.sales.quote-templates.lines.store",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@storeLine",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesLinesStorePost",
+    "description": "quote-templates lines store",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "201": {
+        "fields": {
+          "data": {
+            "fields": {
+              "id": {
+                "scalar": true
+              },
+              "option_group_id": {
+                "scalar": true
+              },
+              "section": {
+                "scalar": true
+              },
+              "sort_order": {
+                "scalar": true
+              },
+              "billing_cadence": {
+                "scalar": true
+              },
+              "sku": {
+                "scalar": true
+              },
+              "name": {
+                "scalar": true
+              },
+              "description": {
+                "scalar": true
+              },
+              "quantity": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "unit": {
+                "scalar": true
+              },
+              "unit_price_ex_vat": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "discount_value": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "discount_type": {
+                "scalar": true
+              },
+              "vat_rate": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "line_total_ex_vat": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "vat_amount": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "line_total_inc_vat": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "is_required": {
+                "scalar": true
+              },
+              "is_optional": {
+                "scalar": true
+              },
+              "is_recommended": {
+                "scalar": true
+              },
+              "customer_selected_by_default": {
+                "scalar": true
+              },
+              "customer_quantity_editable": {
+                "scalar": true
+              },
+              "min_customer_quantity": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "max_customer_quantity": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "customer_label": {
+                "scalar": true
+              },
+              "source_type": {
+                "scalar": true
+              },
+              "source_id": {
+                "scalar": true
+              },
+              "downstream_type": {
+                "scalar": true
+              },
+              "unit_cost_ex_vat": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "margin_amount": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "margin_percent": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "template_id": {
+                "scalar": true
+              },
+              "option_group_name": {
+                "scalar": true
+              },
+              "source_label": {
+                "scalar": true
+              },
+              "template_option_group_id": {
+                "scalar": true
+              },
+              "source_reference": {
+                "scalar": true
+              }
+            }
+          },
+          "operation": {
+            "fields": {
+              "operation_id": {
+                "scalar": true
+              },
+              "type": {
+                "scalar": true
+              },
+              "id": {
+                "variants": [
+                  {
+                    "scalar": true
+                  },
+                  {
+                    "scalar": true
+                  }
+                ]
+              },
+              "version_id": {
+                "scalar": true
+              },
+              "activity_id": {
+                "scalar": true
+              },
+              "deleted": {
+                "scalar": true
+              },
+              "replayed": {
+                "scalar": true
+              },
+              "initialized": {
+                "scalar": true
+              },
+              "notice": {
+                "scalar": true
+              },
+              "message": {
+                "scalar": true
+              },
+              "key": {
+                "scalar": true
+              },
+              "affected": {
+                "fields": {
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "line_id": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  }
+                }
+              },
+              "delivery": {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "kind": {
+                    "scalar": true
+                  },
+                  "opportunity_id": {
+                    "scalar": true
+                  },
+                  "quote_version_id": {
+                    "scalar": true
+                  },
+                  "activity_id": {
+                    "scalar": true
+                  },
+                  "state": {
+                    "scalar": true
+                  },
+                  "preview_hash": {
+                    "scalar": true
+                  },
+                  "expires_at": {
+                    "scalar": true
+                  },
+                  "started_at": {
+                    "scalar": true
+                  },
+                  "finished_at": {
+                    "scalar": true
+                  },
+                  "message_id": {
+                    "scalar": true
+                  },
+                  "error_code": {
+                    "scalar": true
+                  },
+                  "inbox_receipt_verified": {
+                    "scalar": true
+                  },
+                  "ready": {
+                    "scalar": true
+                  },
+                  "preview": {
+                    "fields": {
+                      "to_email": {
+                        "scalar": true
+                      },
+                      "to_name": {
+                        "scalar": true
+                      },
+                      "subject": {
+                        "scalar": true
+                      },
+                      "html": {
+                        "scalar": true
+                      },
+                      "text": {
+                        "scalar": true
+                      },
+                      "error_code": {
+                        "scalar": true
+                      },
+                      "cc": {
+                        "list": {
+                          "fields": {
+                            "email": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "meta": {
+            "fields": {
+              "current_page": {
+                "scalar": true
+              },
+              "last_page": {
+                "scalar": true
+              },
+              "per_page": {
+                "scalar": true
+              },
+              "total": {
+                "scalar": true
+              }
+            }
+          },
+          "links": {
+            "fields": {},
+            "values": {
+              "scalar": true
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "source_reference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "option_group_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "option_group_name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "option_group_type": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "option_group_description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "option_group_min_select": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "option_group_max_select": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "section": {
+              "type": "string"
+            },
+            "sort_order": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "source_type": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source_id": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "downstream_type": {
+              "type": "string"
+            },
+            "billing_cadence": {
+              "type": "string"
+            },
+            "is_required": {
+              "type": "boolean"
+            },
+            "is_recommended": {
+              "type": "boolean"
+            },
+            "customer_selected_by_default": {
+              "type": "boolean"
+            },
+            "customer_quantity_editable": {
+              "type": "boolean"
+            },
+            "min_customer_quantity": {
+              "type": "number"
+            },
+            "max_customer_quantity": {
+              "type": "number"
+            },
+            "customer_label": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sku": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "description": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "quantity": {
+              "type": "number"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "unit_cost_ex_vat": {
+              "type": "number"
+            },
+            "unit_price_ex_vat": {
+              "type": "number"
+            },
+            "discount_value": {
+              "type": "number"
+            },
+            "discount_type": {
+              "type": "string"
+            },
+            "vat_rate": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "section",
+            "downstream_type",
+            "billing_cadence",
+            "quantity",
+            "discount_type"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.sales.quote_templates.lines.destroy.delete": {
+    "method": "DELETE",
+    "path": "/api/v1/sales/quote-templates/{template}/lines/{line}",
+    "routeName": "api.v1.sales.quote-templates.lines.destroy",
+    "action": "App\\Modules\\Sales\\Controllers\\Api\\V1\\SalesQuoteTemplateWorkflowController@destroyLine",
+    "permission": "sales.manage_settings",
+    "nativeAbilities": [
+      "sales.quote_templates.manage"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "salesSalesQuoteTemplatesLinesDestroyDelete",
+    "description": "quote-templates lines destroy",
+    "parameters": [
+      {
+        "in": "path",
+        "name": "template",
+        "required": true
+      },
+      {
+        "in": "path",
+        "name": "line",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "204": {
+        "fields": {}
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "object",
+          "properties": {
+            "template": {
+              "type": "integer"
+            },
+            "line": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "template",
+            "line"
+          ],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "path",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
   "nexum.org.sales.settings.approval_policy.get": {
     "method": "GET",
     "path": "/api/v1/sales/settings/approval-policy",
@@ -16888,6 +21891,850 @@
       "required": [
         "headers",
         "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.storage.policy.show.get": {
+    "method": "GET",
+    "path": "/api/v1/storage/automation-policy",
+    "routeName": "api.v1.storage.policy.show",
+    "action": "App\\Modules\\Storage\\Controllers\\Api\\V1\\StorageWorkflowController@read",
+    "permission": "storage.purchase_import_policy_manage",
+    "nativeAbilities": [
+      "storage.policy.read"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "storageApiPolicyShowGet",
+    "description": "Read the organization supplier-order automation policy and current ETag",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "variants": [
+              {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "runtime_mode": {
+                    "scalar": true
+                  },
+                  "default_warehouse_id": {
+                    "scalar": true
+                  },
+                  "ai_agent_id": {
+                    "scalar": true
+                  },
+                  "ai_mode": {
+                    "scalar": true
+                  },
+                  "amount_tolerance": {
+                    "scalar": true
+                  },
+                  "max_lines": {
+                    "scalar": true
+                  },
+                  "max_quantity_per_line": {
+                    "scalar": true
+                  },
+                  "max_order_total": {
+                    "scalar": true
+                  },
+                  "max_new_items": {
+                    "scalar": true
+                  },
+                  "supplier_bootstrap_mode": {
+                    "scalar": true
+                  },
+                  "new_item_mode": {
+                    "scalar": true
+                  },
+                  "silent_success": {
+                    "scalar": true
+                  },
+                  "daily_digest_enabled": {
+                    "scalar": true
+                  },
+                  "revision_number": {
+                    "scalar": true
+                  },
+                  "updated_at": {
+                    "scalar": true
+                  },
+                  "runtime_modes": {
+                    "list": {
+                      "scalar": true
+                    }
+                  },
+                  "storage_agents": {
+                    "list": {
+                      "variants": [
+                        {
+                          "fields": {
+                            "id": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            },
+                            "code": {
+                              "scalar": true
+                            },
+                            "sku": {
+                              "scalar": true
+                            },
+                            "code_human": {
+                              "scalar": true
+                            },
+                            "barcode_value": {
+                              "scalar": true
+                            },
+                            "ticket_key": {
+                              "scalar": true
+                            },
+                            "subject": {
+                              "scalar": true
+                            },
+                            "is_active": {
+                              "scalar": true
+                            },
+                            "is_supplier": {
+                              "scalar": true
+                            },
+                            "is_manufacturer": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "revisions": {
+                    "list": {
+                      "variants": [
+                        {
+                          "fields": {
+                            "id": {
+                              "scalar": true
+                            },
+                            "revision_number": {
+                              "scalar": true
+                            },
+                            "checksum": {
+                              "scalar": true
+                            },
+                            "reason": {
+                              "scalar": true
+                            },
+                            "created_by": {
+                              "scalar": true
+                            },
+                            "created_at": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.storage.policy.update.put": {
+    "method": "PUT",
+    "path": "/api/v1/storage/automation-policy",
+    "routeName": "api.v1.storage.policy.update",
+    "action": "App\\Modules\\Storage\\Controllers\\Api\\V1\\StorageWorkflowController@write",
+    "permission": "storage.purchase_import_policy_manage",
+    "nativeAbilities": [
+      "storage.policy.update"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "storageApiPolicyUpdatePut",
+    "description": "Save a supplier-order policy for future imports. Enabled runtime or AI modes require explicit confirmation.",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      },
+      {
+        "in": "header",
+        "name": "If-Match",
+        "required": false
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "variants": [
+              {
+                "fields": {
+                  "id": {
+                    "scalar": true
+                  },
+                  "runtime_mode": {
+                    "scalar": true
+                  },
+                  "default_warehouse_id": {
+                    "scalar": true
+                  },
+                  "ai_agent_id": {
+                    "scalar": true
+                  },
+                  "ai_mode": {
+                    "scalar": true
+                  },
+                  "amount_tolerance": {
+                    "scalar": true
+                  },
+                  "max_lines": {
+                    "scalar": true
+                  },
+                  "max_quantity_per_line": {
+                    "scalar": true
+                  },
+                  "max_order_total": {
+                    "scalar": true
+                  },
+                  "max_new_items": {
+                    "scalar": true
+                  },
+                  "supplier_bootstrap_mode": {
+                    "scalar": true
+                  },
+                  "new_item_mode": {
+                    "scalar": true
+                  },
+                  "silent_success": {
+                    "scalar": true
+                  },
+                  "daily_digest_enabled": {
+                    "scalar": true
+                  },
+                  "revision_number": {
+                    "scalar": true
+                  },
+                  "updated_at": {
+                    "scalar": true
+                  },
+                  "runtime_modes": {
+                    "list": {
+                      "scalar": true
+                    }
+                  },
+                  "storage_agents": {
+                    "list": {
+                      "variants": [
+                        {
+                          "fields": {
+                            "id": {
+                              "scalar": true
+                            },
+                            "name": {
+                              "scalar": true
+                            },
+                            "code": {
+                              "scalar": true
+                            },
+                            "sku": {
+                              "scalar": true
+                            },
+                            "code_human": {
+                              "scalar": true
+                            },
+                            "barcode_value": {
+                              "scalar": true
+                            },
+                            "ticket_key": {
+                              "scalar": true
+                            },
+                            "subject": {
+                              "scalar": true
+                            },
+                            "is_active": {
+                              "scalar": true
+                            },
+                            "is_supplier": {
+                              "scalar": true
+                            },
+                            "is_manufacturer": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "revisions": {
+                    "list": {
+                      "variants": [
+                        {
+                          "fields": {
+                            "id": {
+                              "scalar": true
+                            },
+                            "revision_number": {
+                              "scalar": true
+                            },
+                            "checksum": {
+                              "scalar": true
+                            },
+                            "reason": {
+                              "scalar": true
+                            },
+                            "created_by": {
+                              "scalar": true
+                            },
+                            "created_at": {
+                              "scalar": true
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      },
+      "202": {
+        "fields": {
+          "state": {
+            "scalar": true
+          },
+          "reconciliation_required": {
+            "scalar": true
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "properties": {
+            "If-Match": {
+              "type": "string"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "runtime_mode": {
+              "type": "string",
+              "enum": [
+                "off",
+                "shadow",
+                "review",
+                "auto_deterministic",
+                "auto_verified_ai"
+              ]
+            },
+            "default_warehouse_id": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "ai_agent_id": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "ai_mode": {
+              "type": "string",
+              "enum": [
+                "off",
+                "fallback",
+                "always"
+              ]
+            },
+            "amount_tolerance": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1000,
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                }
+              ]
+            },
+            "max_lines": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1
+            },
+            "max_quantity_per_line": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1
+            },
+            "max_order_total": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 999999999999.99,
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                }
+              ]
+            },
+            "max_new_items": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 0
+            },
+            "supplier_bootstrap_mode": {
+              "type": "string",
+              "enum": [
+                "existing_only",
+                "review_candidate",
+                "create_active"
+              ]
+            },
+            "new_item_mode": {
+              "type": "string",
+              "enum": [
+                "review_only",
+                "create_review_item",
+                "create_active_item"
+              ]
+            },
+            "silent_success": {
+              "type": "boolean"
+            },
+            "daily_digest_enabled": {
+              "type": "boolean"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "runtime_mode",
+            "ai_mode",
+            "amount_tolerance",
+            "max_lines",
+            "max_quantity_per_line",
+            "max_order_total",
+            "max_new_items",
+            "supplier_bootstrap_mode",
+            "new_item_mode"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.storage.policy.preview.post": {
+    "method": "POST",
+    "path": "/api/v1/storage/automation-policy/preview",
+    "routeName": "api.v1.storage.policy.preview",
+    "action": "App\\Modules\\Storage\\Controllers\\Api\\V1\\StorageWorkflowController@read",
+    "permission": "storage.purchase_import_policy_manage",
+    "nativeAbilities": [
+      "storage.policy.update"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "readOnly": true,
+    "operationId": "storageApiPolicyPreviewPost",
+    "description": "Preview supplier-order policy settings and the current ETag without saving",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "variants": [
+              {
+                "fields": {
+                  "action": {
+                    "scalar": true
+                  },
+                  "import_id": {
+                    "scalar": true
+                  },
+                  "profile_id": {
+                    "scalar": true
+                  },
+                  "current_status": {
+                    "scalar": true
+                  },
+                  "api_enabled": {
+                    "scalar": true
+                  },
+                  "confirmation_required": {
+                    "scalar": true
+                  },
+                  "idempotency_required": {
+                    "scalar": true
+                  },
+                  "effect": {
+                    "scalar": true
+                  },
+                  "version_id": {
+                    "scalar": true
+                  },
+                  "version_checksum": {
+                    "scalar": true
+                  },
+                  "lifecycle_eligible": {
+                    "scalar": true
+                  },
+                  "requires_fresh_validation": {
+                    "scalar": true
+                  },
+                  "availability": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "available": {
+                            "scalar": true
+                          },
+                          "reason": {
+                            "scalar": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "proposed_policy": {
+                    "variants": [
+                      {
+                        "fields": {
+                          "id": {
+                            "scalar": true
+                          },
+                          "runtime_mode": {
+                            "scalar": true
+                          },
+                          "default_warehouse_id": {
+                            "scalar": true
+                          },
+                          "ai_agent_id": {
+                            "scalar": true
+                          },
+                          "ai_mode": {
+                            "scalar": true
+                          },
+                          "amount_tolerance": {
+                            "scalar": true
+                          },
+                          "max_lines": {
+                            "scalar": true
+                          },
+                          "max_quantity_per_line": {
+                            "scalar": true
+                          },
+                          "max_order_total": {
+                            "scalar": true
+                          },
+                          "max_new_items": {
+                            "scalar": true
+                          },
+                          "supplier_bootstrap_mode": {
+                            "scalar": true
+                          },
+                          "new_item_mode": {
+                            "scalar": true
+                          },
+                          "silent_success": {
+                            "scalar": true
+                          },
+                          "daily_digest_enabled": {
+                            "scalar": true
+                          },
+                          "revision_number": {
+                            "scalar": true
+                          },
+                          "updated_at": {
+                            "scalar": true
+                          },
+                          "runtime_modes": {
+                            "list": {
+                              "scalar": true
+                            }
+                          },
+                          "storage_agents": {
+                            "list": {
+                              "variants": [
+                                {
+                                  "fields": {
+                                    "id": {
+                                      "scalar": true
+                                    },
+                                    "name": {
+                                      "scalar": true
+                                    },
+                                    "code": {
+                                      "scalar": true
+                                    },
+                                    "sku": {
+                                      "scalar": true
+                                    },
+                                    "code_human": {
+                                      "scalar": true
+                                    },
+                                    "barcode_value": {
+                                      "scalar": true
+                                    },
+                                    "ticket_key": {
+                                      "scalar": true
+                                    },
+                                    "subject": {
+                                      "scalar": true
+                                    },
+                                    "is_active": {
+                                      "scalar": true
+                                    },
+                                    "is_supplier": {
+                                      "scalar": true
+                                    },
+                                    "is_manufacturer": {
+                                      "scalar": true
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "revisions": {
+                            "list": {
+                              "variants": [
+                                {
+                                  "fields": {
+                                    "id": {
+                                      "scalar": true
+                                    },
+                                    "revision_number": {
+                                      "scalar": true
+                                    },
+                                    "checksum": {
+                                      "scalar": true
+                                    },
+                                    "reason": {
+                                      "scalar": true
+                                    },
+                                    "created_by": {
+                                      "scalar": true
+                                    },
+                                    "created_at": {
+                                      "scalar": true
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "operation_id": {
+            "scalar": true
+          },
+          "replayed": {
+            "scalar": true
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "object",
+          "properties": {
+            "runtime_mode": {
+              "type": "string",
+              "enum": [
+                "off",
+                "shadow",
+                "review",
+                "auto_deterministic",
+                "auto_verified_ai"
+              ]
+            },
+            "default_warehouse_id": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "ai_agent_id": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "ai_mode": {
+              "type": "string",
+              "enum": [
+                "off",
+                "fallback",
+                "always"
+              ]
+            },
+            "amount_tolerance": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 1000,
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                }
+              ]
+            },
+            "max_lines": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1
+            },
+            "max_quantity_per_line": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1
+            },
+            "max_order_total": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "maximum": 999999999999.99,
+                  "minimum": 0
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                }
+              ]
+            },
+            "max_new_items": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 0
+            },
+            "supplier_bootstrap_mode": {
+              "type": "string",
+              "enum": [
+                "existing_only",
+                "review_candidate",
+                "create_active"
+              ]
+            },
+            "new_item_mode": {
+              "type": "string",
+              "enum": [
+                "review_only",
+                "create_review_item",
+                "create_active_item"
+              ]
+            },
+            "silent_success": {
+              "type": "boolean"
+            },
+            "daily_digest_enabled": {
+              "type": "boolean"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "runtime_mode",
+            "ai_mode",
+            "amount_tolerance",
+            "max_lines",
+            "max_quantity_per_line",
+            "max_order_total",
+            "max_new_items",
+            "supplier_bootstrap_mode",
+            "new_item_mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "body"
       ],
       "additionalProperties": false
     }
@@ -36917,6 +42764,164 @@
                 "scalar": true
               },
               "retention_years": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [],
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.workdays.settings.update.patch": {
+    "method": "PATCH",
+    "path": "/api/v1/workday-settings",
+    "routeName": "api.v1.workdays.settings.update",
+    "action": "App\\Modules\\Workday\\Controllers\\Admin\\WorkdaySettingsController@updateSettings",
+    "permission": "workday.manage_settings",
+    "nativeAbilities": [
+      "workdays.settings"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "operationId": "workdayUpdatesettings",
+    "description": "Update Workday settings",
+    "parameters": [
+      {
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": true
+      }
+    ],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "version": {
+                "scalar": true
+              },
+              "enabled": {
+                "scalar": true
+              },
+              "effective_enabled": {
+                "scalar": true
+              },
+              "deployment_enabled": {
+                "scalar": true
+              },
+              "retention_years": {
+                "scalar": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestMedia": [
+      "application/json"
+    ],
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "version",
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 100,
+          "pattern": "^[A-Za-z0-9_.:-]+$",
+          "description": "Stable key for one intended operation. Reuse it on retry."
+        }
+      },
+      "required": [
+        "body",
+        "idempotency_key"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "nexum.org.workdays.retention_preview.post": {
+    "method": "POST",
+    "path": "/api/v1/workday-settings/retention-preview",
+    "routeName": "api.v1.workdays.retention-preview",
+    "action": "App\\Modules\\Workday\\Controllers\\Admin\\RetentionController@preview",
+    "permission": "workday.manage_settings",
+    "nativeAbilities": [
+      "workdays.settings"
+    ],
+    "principalKinds": [
+      "employee"
+    ],
+    "readOnly": true,
+    "operationId": "workdayRetentionPreview",
+    "description": "Preview three-year Workday retention without deleting data",
+    "parameters": [],
+    "responseShapes": {
+      "200": {
+        "fields": {
+          "data": {
+            "fields": {
+              "evaluated_at": {
+                "scalar": true
+              },
+              "work_retention_years": {
+                "scalar": true
+              },
+              "absence_retention_years": {
+                "scalar": true
+              },
+              "cleanup_enabled": {
+                "scalar": true
+              },
+              "eligible": {
+                "fields": {
+                  "workdays": {
+                    "scalar": true
+                  },
+                  "absences": {
+                    "scalar": true
+                  },
+                  "reminders": {
+                    "scalar": true
+                  },
+                  "detached_receipts": {
+                    "scalar": true
+                  },
+                  "notification_copies": {
+                    "scalar": true
+                  },
+                  "diagnostic_copies": {
+                    "scalar": true
+                  }
+                }
+              },
+              "untracked_notification_copies": {
+                "scalar": true
+              },
+              "restore_ready": {
                 "scalar": true
               }
             }

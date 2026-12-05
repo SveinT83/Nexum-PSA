@@ -30,6 +30,10 @@ return static function (iterable $registered): array {
                 'sales_fields' => ['enabled', 'discount_percent_threshold', 'minimum_margin_percent', 'quote_total_ex_vat_threshold', 'manual_line_ex_vat_threshold']]],
         'workdays.settings' => ['GET', 'workday-settings', WorkdaySettingsController::class.'@settings',
             'workday.manage_settings', 'workdays.settings', [], []],
+        'workdays.settings.update' => ['PATCH', 'workday-settings', WorkdaySettingsController::class.'@updateSettings',
+            'workday.manage_settings', 'workdays.settings', [], []],
+        'workdays.retention-preview' => ['POST', 'workday-settings/retention-preview', \App\Modules\Workday\Controllers\Admin\RetentionController::class.'@preview',
+            'workday.manage_settings', 'workdays.settings', [], []],
         'knowledge.settings' => ['GET', 'knowledge/settings', KnowledgeWorkspaceController::class.'@settings',
             'knowledge.manage_settings', 'knowledge.settings.read', [KnowledgeApiAccess::class, ExecuteKnowledgeApiCommand::class],
             ['knowledge_settings' => true, 'knowledge_permissions' => $knowledgePermissions, 'knowledge_fields' => [],
@@ -103,6 +107,9 @@ return static function (iterable $registered): array {
         }
         if ($name === 'sales.settings.approval-policy.update') {
             $row['requiredHeaders'] = ['If-Match', 'Idempotency-Key'];
+        }
+        if ($name === 'workdays.retention-preview') {
+            $row['readOnly'] = true;
         }
         if (isset($responses[$name])) {
             $row['contractSupplement'] = ['responses' => $responses[$name]];

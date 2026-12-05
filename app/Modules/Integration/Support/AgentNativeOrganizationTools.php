@@ -32,7 +32,7 @@ final class AgentNativeOrganizationTools
             $definitions[$name] = ['pack' => self::PACKAGE, 'scope' => 'organization', 'principal_kinds' => $op['principalKinds'] ?? ['employee'],
                 'permission' => $op['permission'], 'description' => $op['description'], 'fields' => [],
                 'additionalPermissions' => $op['additionalPermissions'] ?? [],
-                'write' => $op['method'] !== 'GET', 'nativeAuthorization' => true];
+                'write' => self::isWrite($op), 'nativeAuthorization' => true];
         }
 
         return $definitions;
@@ -41,7 +41,7 @@ final class AgentNativeOrganizationTools
     public static function contract(string $name): array
     {
         $op = self::operations()[$name];
-        $write = $op['method'] !== 'GET';
+        $write = self::isWrite($op);
         $schema = $op['inputSchema'];
         $description = $op['description'].' Requires an organization grant for this operation and the caller’s native Nexum API authorization.';
         if ($write) {
@@ -114,6 +114,22 @@ final class AgentNativeOrganizationTools
         return $op['method'] === 'GET' && $op['routeName'] === 'api.v1.tickets.capabilities' && $op['path'] === '/api/v1/tickets/capabilities';
     }
 
+    public static function isReadOnlyPost(array $op): bool
+    {
+        $reviewed = match ($op['path']) {
+            '/api/v1/storage/automation-policy/preview' => ['api.v1.storage.policy.preview', \App\Modules\Storage\Controllers\Api\V1\StorageWorkflowController::class.'@read'],
+            '/api/v1/workday-settings/retention-preview' => ['api.v1.workdays.retention-preview', \App\Modules\Workday\Controllers\Admin\RetentionController::class.'@preview'],
+            default => null,
+        };
+        return ($op['readOnly'] ?? false) === true && $op['method'] === 'POST'
+            && $reviewed === [$op['routeName'], $op['action']];
+    }
+
+    private static function isWrite(array $op): bool
+    {
+        return $op['method'] !== 'GET' && ! self::isReadOnlyPost($op);
+    }
+
     public static function dispatch(Request $outer, string $name): JsonResponse
     {
         $op = self::operations()[$name] ?? abort(404);
@@ -121,7 +137,7 @@ final class AgentNativeOrganizationTools
         $input = $outer->validate(['arguments' => 'present|array', 'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
         abort_if(array_diff(array_keys($outer->all()), ['arguments', 'task_reference']), 422);
         $args = $input['arguments'];
-        $write = $op['method'] !== 'GET';
+        $write = self::isWrite($op);
         $receiptOnly = $args['receipt_only'] ?? false;
         if ($write && array_key_exists('receipt_only', $args)) {
             abort_unless(is_bool($receiptOnly), 422);
@@ -150,6 +166,11 @@ final class AgentNativeOrganizationTools
             if ($existing) {
                 abort_unless((string) $existing->native_token_id === (string) $token->id && $existing->department === $principal->department, 403);
                 abort_unless(hash_equals($existing->fingerprint, $fingerprint), 409);
+                if ($op['routeName'] === 'api.v1.workdays.settings.update') {
+                    abort_unless(DB::table('workday_mutation_receipts')->where('actor_id', $principal->user_id)
+                        ->where('operation', 'settings:manual_workflow')->where('key_hash', $scope['key_hash'])
+                        ->where('expires_at', '>', now())->exists(), 410);
+                }
                 return self::response($op, json_decode($existing->result, true, flags: JSON_THROW_ON_ERROR));
             }
             abort_if($receiptOnly, 404, 'No committed receipt for this operation.');

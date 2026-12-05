@@ -72,7 +72,7 @@ final class AgentBusinessCommands
             + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands() + AgentDocumentationRecords::commands()
             + AgentTaskScheduleCommands::definitions() + AgentContacts::commands() + AgentTicketTimeTools::commands() + AgentCommercialCommunication::commands()
             + AgentTicketCosts::commands() + AgentTaskClassification::commands() + AgentSalesQuoteDraftTools::commands()
-            + AgentSalesQuoteConversionPlans::commands() + AgentTicketReadState::commands();
+            + AgentSalesQuoteConversionPlans::commands() + AgentTicketReadState::commands() + AgentTicketDetailUpdates::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -89,6 +89,12 @@ final class AgentBusinessCommands
             if ($command['pack'] === AgentTicketReadState::PACKAGE) {
                 $result[$name.'_receipt']['fields']['scope_id'] = 'id';
                 $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id. Requires a Nexum API token with tickets.read-state.write.';
+                $result[$name.'_receipt']['nativeAuthorization'] = true;
+                $result[$name.'_receipt']['nativeAbilities'] = $command['nativeAbilities'];
+            }
+            if ($command['pack'] === AgentTicketDetailUpdates::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id. Requires a Nexum API token with tickets.update.';
                 $result[$name.'_receipt']['nativeAuthorization'] = true;
                 $result[$name.'_receipt']['nativeAbilities'] = $command['nativeAbilities'];
             }
@@ -126,12 +132,16 @@ final class AgentBusinessCommands
         $quoteTemplate = $operation === AgentSalesQuoteDraftTools::APPLY;
         $quoteConversion = $operation === AgentSalesQuoteConversionPlans::WRITE;
         $ticketReadState = isset(AgentTicketReadState::commands()[$operation]);
+        $ticketDetails = $operation === AgentTicketDetailUpdates::UPDATE;
         if ($ticketReadState) {
             $readTicket = AgentTicketReadState::scope($request, $principal, $name, $operation, $client,
                 (int) ($reading ? $args['scope_id'] : $args['ticket_id']));
         }
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
+        if ($ticketDetails && ($reading || $receipt)) {
+            AgentTicketDetailUpdates::authorize($request, $principal, $name, $client, (int) ($reading ? $args['scope_id'] : $args['ticket_id']));
+        }
         if ($reading) {
             if (! $receipt || (int) $receipt->client_id !== $client || (isset($args['scope_id']) && (int) $receipt->scope_object_id !== (int) $args['scope_id'])) {
                 return ['status' => 'not_found'];
@@ -205,6 +215,9 @@ final class AgentBusinessCommands
         ksort($args);
         $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
         if ($receipt) {
+            if ($ticketDetails) {
+                abort_unless((int) $receipt->client_id === $client && (int) $receipt->scope_object_id === (int) $args['ticket_id'], 404);
+            }
             abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $ticketReadState || $operation === self::REGISTER_TASK_TIME
                 || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate || $quoteConversion)
                 && (int) $receipt->client_id !== $client, 404);
@@ -282,6 +295,8 @@ final class AgentBusinessCommands
             [$object, $deliveryState] = AgentCommercialCommunication::preview($args, $request);
         } elseif ($ticketReadState) {
             [$object, $readState] = AgentTicketReadState::execute($name, $args, $request, $readTicket);
+        } elseif ($ticketDetails) {
+            $object = AgentNativeOrganizationExecutor::updateTicketDetails($request, $principal, $args);
         } elseif ($ticketCost) {
             [$object, $costState] = AgentTicketCosts::execute($name, $args, $request);
         } elseif ($taskClassification) {
@@ -415,6 +430,9 @@ final class AgentBusinessCommands
         }
         if ($ticketReadState) {
             $result['data'] = $readState;
+        }
+        if ($ticketDetails) {
+            $result['data'] = ['revision' => AgentTicketCommands::revision($object)];
         }
         if ($communicationPreview) {
             $result['data'] = $deliveryState;

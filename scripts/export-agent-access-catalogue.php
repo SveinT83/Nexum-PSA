@@ -52,6 +52,7 @@ use App\Modules\Integration\Support\AgentTicketRelationshipRecords;
 use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Integration\Support\AgentTicketReplyDraft;
 use App\Modules\Integration\Support\AgentTicketReadState;
+use App\Modules\Integration\Support\AgentTicketDetailUpdates;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentWorkflowCommands;
@@ -64,7 +65,7 @@ foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, A
     AgentCommercialDeliveryReceipt::class, AgentContractAttestationPreview::class, AgentKnowledgeBookStackStatus::class,
     AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentSalesQuotePdf::class, AgentSalesQuoteDraftTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
     AgentCustomerReportDiscovery::class,
-    AgentTicketReplyDraft::class, AgentTicketReadState::class,
+    AgentTicketReplyDraft::class, AgentTicketReadState::class, AgentTicketDetailUpdates::class,
     AgentSalesQuoteConversionPlans::class,
     AgentLicenceProviderTools::class,
     AgentExternalTicketCommands::class, AgentTimebankCommands::class, AgentRiskTools::class, AgentContractDrafts::class,

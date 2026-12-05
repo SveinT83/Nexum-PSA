@@ -3,6 +3,7 @@
 namespace App\Modules\Integration\Support;
 
 use App\Models\Core\User;
+use App\Modules\Ticket\Models\Ticket;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -88,6 +89,18 @@ final class AgentNativeOrganizationExecutor
         }
         if (AgentNativeReportDiscoveryPolicy::applies($operation)) {
             return true;
+        }
+        if (($operation['permission'] ?? null) === 'workday.manage_settings') {
+            $actor = clone $outer->user();
+            try {
+                app(\App\Modules\Workday\Support\WorkdayAccess::class)->authorize($actor->withAccessToken($token), 'manage_settings', true);
+                return true;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $error) {
+                if ($error->getStatusCode() !== 403) {
+                    throw $error;
+                }
+                return false;
+            }
         }
 
         return collect([$operation['permission'] ?? null, ...$additional])->every(fn ($permission): bool =>
@@ -191,6 +204,22 @@ final class AgentNativeOrganizationExecutor
         }, 3);
     }
 
+    public static function updateTicketDetails(Request $outer, stdClass $principal, array $args): Ticket
+    {
+        $ticket = AgentTicketDetailUpdates::authorize($outer, $principal, AgentTicketDetailUpdates::UPDATE, (int) $args['client_id'], (int) $args['ticket_id']);
+        $fields = Arr::only($args, ['subject', 'description']);
+        abort_if($fields === [], 422, 'Provide a subject or description to edit.');
+        abort_unless(hash_equals(AgentTicketCommands::revision($ticket), $args['expected_revision']), 409, 'The ticket changed. Read it again.');
+        $result = self::runRegistered($outer, AgentTicketDetailUpdates::operation(), ['path' => ['ticket' => $ticket->getRouteKey()], 'body' => $fields]);
+        if ($result['status'] !== 200) {
+            throw new HttpResponseException(response()->json($result['body'], $result['status'] >= 400 ? $result['status'] : 502)
+                ->header('Cache-Control', 'no-store'));
+        }
+        abort_unless((int) data_get($result, 'body.data.id') === (int) $ticket->id, 502);
+
+        return AgentTicketTimeTools::ticket((int) $args['client_id'], (int) $args['ticket_id'], lock: true);
+    }
+
     private static function runRegistered(Request $outer, array $fixed, array $args, ?\Closure $licenceAuthorize = null): array
     {
         $authorization = self::bearer($outer);
@@ -200,6 +229,15 @@ final class AgentNativeOrganizationExecutor
         abort_unless($route->getName() === $fixed['routeName'] && $route->getActionName() === $fixed['action']
             && '/'.$route->uri() === $fixed['path'] && $inner->getMethod() === $fixed['method']
             && in_array('auth:sanctum', $route->middleware(), true), 404);
+        if ($fixed['readOnly'] ?? false) {
+            abort_unless(AgentNativeOrganizationTools::isReadOnlyPost($fixed), 404);
+            if ($fixed['routeName'] === 'api.v1.storage.policy.preview') {
+                $defaults = $route->defaults;
+                abort_unless(($defaults['storage_preview'] ?? null) === true && ($defaults['storage_preview_target'] ?? null) === 'policy'
+                    && ($defaults['storage_operation'] ?? null) === 'preview' && ($defaults['storage_revision'] ?? null) === 'policy'
+                    && ($defaults['storage_external'] ?? null) === false && ($defaults['storage_key_required'] ?? null) === false, 404);
+            }
+        }
         if ($licenceAuthorize) {
             abort_unless(($route->defaults['licence_action'] ?? null) === $fixed['kind'] && ! ($route->defaults['clients_portal'] ?? false), 404);
             $inner->attributes->set('direct_mcp_licence_authorize', $licenceAuthorize);

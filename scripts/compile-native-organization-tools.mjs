@@ -94,7 +94,14 @@ function responseShape(raw, depth = 0, workflowTree = false) {
   return { scalar: true };
 }
 const compiled = {};
+const readOnlyPosts = new Map([
+  ["/api/v1/storage/automation-policy/preview", ["api.v1.storage.policy.preview", "App\\Modules\\Storage\\Controllers\\Api\\V1\\StorageWorkflowController@read"]],
+  ["/api/v1/workday-settings/retention-preview", ["api.v1.workdays.retention-preview", "App\\Modules\\Workday\\Controllers\\Admin\\RetentionController@preview"]],
+]);
 for (const route of routes) {
+  const readOnlyPost = route.readOnly === true && route.method === "POST"
+    && readOnlyPosts.get(route.path)?.every((value, index) => value === [route.routeName, route.action][index]);
+  if (route.readOnly !== undefined && !readOnlyPost) throw new Error("Unreviewed read-only transport for " + route.path);
   const item = spec.paths[route.path];
   let op = item?.[route.method.toLowerCase()];
   if (!op && route.schemaMethod) {
@@ -174,9 +181,14 @@ for (const route of routes) {
     }
     if (request.required) schema.required.push("body");
   }
-  const write = route.method !== "GET";
+  const write = route.method !== "GET" && !readOnlyPost;
   if (write) {
-    schema.properties.idempotency_key = {type:"string",minLength:8,maxLength:128,description:"Stable key for one intended operation. Reuse it on retry."};
+    const header = parameters.get("header/Idempotency-Key");
+    const key = header ? input(header.schema) : {type: "string"};
+    if (key.type !== "string") throw new Error("Unreviewed idempotency key type for " + tool);
+    const {type, minLength = 8, maxLength = 128, ...constraints} = key;
+    schema.properties.idempotency_key = {type, minLength: Math.max(8, minLength), maxLength: Math.min(128, maxLength),
+      ...constraints, description: "Stable key for one intended operation. Reuse it on retry."};
     schema.required.push("idempotency_key");
   }
   const responseMedia = [...new Set(Object.entries(op.responses ?? {}).filter(([code]) => /^2\d\d$/.test(code))
