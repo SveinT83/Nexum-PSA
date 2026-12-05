@@ -30,6 +30,7 @@ umask(0077);
 $id = (string) Str::uuid();
 $actor = User::factory()->create(['is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$id, 'status' => User::STATUS_DISABLED]);
 $actor->givePermissionTo(Permission::findOrCreate('task.create', 'web'));
+$actor->givePermissionTo(Permission::findOrCreate('ticket.create', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('task.view', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('client.view', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('booking.view', 'web'));
@@ -44,7 +45,7 @@ $ticketTask = app(StoreTask::class)->handle(['title' => 'Requires recorded emplo
 $actor->givePermissionTo(Permission::findOrCreate('task.complete', 'web'));
 DB::table('mcp_principals')->insert(['id' => $id, 'user_id' => $actor->id, 'kind' => 'agent', 'personal_access_token_id' => $token->accessToken->id,
     'organization_id' => config('agent-access.organization_id'), 'environment' => 'test', 'expires_at' => now()->addMinutes(10)]);
-foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.context', 'nexum.licenses.context', 'nexum.booking.public_services', 'nexum.assets.create'] as $name) {
+foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tickets.create', 'nexum.tickets.create_receipt', 'nexum.tasks.context', 'nexum.licenses.context', 'nexum.booking.public_services', 'nexum.assets.create'] as $name) {
     DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id, 'tool' => $name]);
 }
 file_put_contents($dir.'/native-bearer', $token->plainTextToken);
@@ -114,4 +115,5 @@ if (getenv('NEXUM_E2E_KEYCLOAK')) {
 DB::table('mcp_tool_grants')->insert(['principal_id' => $id, 'client_id' => $customer->id,
     'tool' => 'nexum.tasks.complete', 'object_id' => $ticketTask->id]);
 file_put_contents($dir.'/fixture.json', json_encode(['id' => $id, 'user' => $actor->id, 'client' => $customer->id, 'ticket_task' => $ticketTask->id,
+    'ticket_priority' => $ticket->priority_id, 'ticket_type' => $ticket->ticket_type_id,
     'other' => $other->id, 'bookstack_authorities' => $bookStackAuthorities], JSON_THROW_ON_ERROR));

@@ -9,6 +9,7 @@ use App\Modules\Integration\Support\AgentAccessIdentity;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
+use App\Modules\Integration\Support\AgentCommercialDeliveryReceipt;
 use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
@@ -140,7 +141,7 @@ final class AgentAccessRequestController extends Controller
         abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE,
             AgentTimebankCommands::REVERSAL_PACKAGE, AgentTaskScheduleCommands::PACKAGE, AgentMarketingRecords::PACKAGE, AgentTicketTimeTools::PACKAGE,
             AgentTicketTimeMaintenance::PACKAGE, AgentTicketPlannedLineTools::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE,
-            AgentSalesQuoteConversionPlans::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketReplyDraft::PACKAGE], true)
+            AgentSalesQuoteConversionPlans::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketReplyDraft::PACKAGE, AgentCommercialDeliveryReceipt::PACKAGE], true)
             && ! isset($input['object_id']), 422);
         abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE, AgentPublicDiscovery::PACKAGE,
             AgentClientTimeUsage::PACKAGE, AgentQuickTimebankTools::PACKAGE, AgentContacts::PACKAGE, AgentRelationshipRecords::PACKAGE,

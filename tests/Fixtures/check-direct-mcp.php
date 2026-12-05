@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Task\Models\Task;
+use App\Modules\Ticket\Models\Ticket;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
@@ -35,7 +36,13 @@ if (isset($check['paperclip'])) {
         ->where('task_reference', 'PC-E2E-1')->where('correlation_id', $runner['correlation'])->exists();
 }
 $stillBlocked = Task::query()->whereKey($fixture['ticket_task'])->whereNull('completed_at')->whereDoesntHave('timeEntries')->exists();
-if (! $match || ! $receipt || ! $stillBlocked || Task::query()->count() !== $expected + 1 || DB::table('mcp_operation_receipts')->count() !== $expected) {
+$ticket = Ticket::query()->whereKey($check['ticket'])->where('client_id', $fixture['client'])->where('created_by', $fixture['user'])
+    ->where('priority_id', $fixture['ticket_priority'])->where('ticket_type_id', $fixture['ticket_type'])->first();
+$ticketStored = $ticket && $ticket->events()->where('type', 'created')->where('actor_id', $fixture['user'])->count() === 1
+    && DB::table('mcp_operation_receipts')->where('id', $check['ticketReceipt'])->where('principal_id', $fixture['id'])
+        ->where('tool', 'nexum.tickets.create')->where('client_id', $fixture['client'])->exists();
+if (! $match || ! $receipt || ! $stillBlocked || ! $ticketStored || Ticket::query()->count() !== 2
+    || Task::query()->count() !== $expected + 1 || DB::table('mcp_operation_receipts')->count() !== $expected + 1) {
     exit(1);
 }
 file_put_contents($dir.'/verified-receipt', $check['receipt']);

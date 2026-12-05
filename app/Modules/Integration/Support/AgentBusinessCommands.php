@@ -16,11 +16,14 @@ use App\Modules\Task\Services\TaskApiPayload;
 use App\Modules\Task\Services\TaskApiScope;
 use App\Modules\Ticket\Controllers\Api\V1\TicketController;
 use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Models\TicketPriority;
+use App\Modules\Ticket\Models\TicketType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 use Symfony\Component\HttpFoundation\InputBag;
 
@@ -45,7 +48,9 @@ final class AgentBusinessCommands
             'nexum.sites.update' => ['permission' => 'client.update', 'pack' => 'customers', 'description' => 'Save a customer site name and its supplied address fields. Use the current site revision from sites.get. Omitted fields retain their values.', 'fields' => ['site_id' => 'id', 'expected_revision' => 'revision'] + $siteFields],
             'nexum.opportunities.mark_lost' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Mark this customer opportunity lost using its current revision from opportunities.get. The native Sales action records the loss reason and clears its scheduled sales follow-up.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'lost_reason' => 'sales_note', 'internal_note' => 'sales_note?']],
             'nexum.opportunities.reopen' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Reopen a lost opportunity for this customer in a supported sales status. Supply the current revision from opportunities.get.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'status' => 'reopen_status']],
-            'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service', 'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation.', 'fields' => ['subject' => 'title', 'description' => 'note?']],
+            'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service',
+                'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation. Optionally provide active priority and ticket type IDs.',
+                'fields' => ['subject' => 'title', 'description' => 'note?', 'priority_id' => 'id?', 'ticket_type_id' => 'id?']],
             'nexum.tasks.create' => ['permission' => 'task.create', 'pack' => 'projects',
                 'description' => 'Create an internal task owned by the granted customer. Optionally provide a due date, estimated minutes and one initial checklist item per line in checklist_text.',
                 'fields' => ['title' => 'title', 'description' => 'note?', 'checklist_text' => 'nullable_note?',
@@ -378,6 +383,12 @@ final class AgentBusinessCommands
                 }
             } else {
                 abort_unless($name === 'nexum.tickets.create', 404);
+                // Keep the selected references active through the native validation and creation transaction.
+                foreach (['priority_id' => TicketPriority::class, 'ticket_type_id' => TicketType::class] as $field => $model) {
+                    if (isset($payload[$field]) && ! $model::query()->where('is_active', true)->lockForUpdate()->find($payload[$field])) {
+                        throw ValidationException::withMessages([$field => 'Select an active ticket option.']);
+                    }
+                }
                 $handler = [app(TicketController::class), 'store'];
             }
             $sub = clone $request;

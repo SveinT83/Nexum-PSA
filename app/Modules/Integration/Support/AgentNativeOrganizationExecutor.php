@@ -137,6 +137,17 @@ final class AgentNativeOrganizationExecutor
         });
     }
 
+    public static function readCommercialDeliveryReceipt(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $receipt = AgentCommercialDeliveryReceipt::authorize($outer, $args);
+            $result = self::runRegistered($outer, AgentCommercialDeliveryReceipt::operation(), ['path' => ['operation' => $receipt->id]]);
+            abort_unless($result['status'] === 200, $result['status'] >= 400 ? $result['status'] : 502);
+
+            return AgentCommercialDeliveryReceipt::project($receipt, $result['body'], $args, (int) $outer->user()->id);
+        }, 3);
+    }
+
     public static function prepareTicketReplyDraft(Request $outer, array $args): array
     {
         return DB::transaction(function () use ($outer, $args): array {

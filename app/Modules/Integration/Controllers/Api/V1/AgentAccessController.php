@@ -13,6 +13,7 @@ use App\Modules\Integration\Support\AgentManualAssets;
 use App\Modules\Integration\Support\AgentBusinessCommands;
 use App\Modules\Integration\Support\AgentCalendarTools;
 use App\Modules\Integration\Support\AgentCommercialCommunication;
+use App\Modules\Integration\Support\AgentCommercialDeliveryReceipt;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientWorkspaceReads;
@@ -111,7 +112,7 @@ final class AgentAccessController extends Controller
         $clientWorkspace = AgentClientWorkspaceReads::operations();
         $nativeCustomerTools = $clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
             + AgentLicenceProviderTools::definitions() + AgentTicketReplyDraft::definitions() + AgentTicketReadState::nativeFilterDefinitions();
-        $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools, $allowed)
+        $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools + AgentCommercialDeliveryReceipt::definitions(), $allowed)
             ? AgentNativeOrganizationExecutor::catalogueFilter($request, $principal) : null;
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
@@ -128,6 +129,8 @@ final class AgentAccessController extends Controller
                     || ($nativeAllowed && $nativeAllowed(AgentNativeOrganizationTools::operations()[$name])))
                 && ($definition['pack'] !== AgentTicketReplyDraft::PACKAGE
                     || ($nativeAllowed && $nativeAllowed(AgentTicketReplyDraft::operation()) && AgentTicketReplyDraft::grants($principal)->exists()))
+                && ($definition['pack'] !== AgentCommercialDeliveryReceipt::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed(AgentCommercialDeliveryReceipt::operation()) && AgentCommercialDeliveryReceipt::grants($principal)->exists()))
                 && ($definition['pack'] !== AgentClientWorkspaceReads::PACKAGE || ($nativeAllowed && $nativeAllowed($clientWorkspace[$name])))
                 && ($definition['pack'] !== AgentLicenceProviderTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentLicenceProviderTools::visible($name, $allowed)))
@@ -277,6 +280,9 @@ final class AgentAccessController extends Controller
         }
         if ($tool === AgentTicketReplyDraft::TOOL) {
             return response()->json(AgentNativeOrganizationExecutor::prepareTicketReplyDraft($request, $args))->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentCommercialDeliveryReceipt::TOOL) {
+            return response()->json(AgentNativeOrganizationExecutor::readCommercialDeliveryReceipt($request, $args))->header('Cache-Control', 'no-store');
         }
         if ($definition['pack'] === AgentLicenceProviderTools::PACKAGE) {
             if (! ($definition['write'] ?? false)) {
@@ -494,7 +500,7 @@ final class AgentAccessController extends Controller
 
     private function ticketDetail(Ticket $ticket): array
     {
-        $summary = $this->summary($ticket);
+        $summary = $this->summary($ticket) + $ticket->only(['ticket_type_id']);
         if (array_key_exists('transfer_message_cutoff', $ticket->metadata ?? [])) {
             return $summary + ['sla' => ['available' => false, 'reason' => 'customer_transfer']];
         }
