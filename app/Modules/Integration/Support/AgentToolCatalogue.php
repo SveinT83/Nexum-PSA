@@ -30,7 +30,8 @@ final class AgentToolCatalogue
             + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions() + AgentEconomyOrders::reads()
             + AgentCalendarTools::reads() + AgentStoragePurchases::definitions() + AgentTaskTemplates::definitions() + AgentSignalRecords::definitions()
             + AgentMarketingRecords::definitions() + AgentRelationshipRecords::definitions()
-            + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
+            + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketReplyDraft::definitions()
+            + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
             + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
             + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions() + AgentTicketHistory::definitions()
             + AgentCommercialCatalog::definitions() + AgentNativeOrganizationTools::definitions() + AgentClientWorkspaceReads::definitions()
@@ -59,6 +60,7 @@ final class AgentToolCatalogue
             $properties[$field] = match (rtrim($kind, '?')) {
                 'id' => ['type' => 'integer', 'minimum' => 1],
                 'nullable_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
+                'task_estimate' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 4294967295],
                 'nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 10000],
                 'sales_nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 4000],
                 'sales_count' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => 1000000],
@@ -100,6 +102,7 @@ final class AgentToolCatalogue
                 'ticket_cost_quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100000],
                 'ticket_cost_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999999.99],
                 'ticket_cost_currency' => ['type' => 'string', 'pattern' => '^[A-Za-z]{3}$'],
+                'ticket_mail_reply_mode' => ['type' => 'string', 'enum' => AgentTicketReplyDraft::MODES],
                 'client_time_rate' => ['type' => 'string', 'maxLength' => 50,
                     'pattern' => '^(?:(?:contract|global):[1-9][0-9]{0,17}|contract-fallback:[1-9][0-9]{0,17}:[1-9][0-9]{0,17})$'],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],

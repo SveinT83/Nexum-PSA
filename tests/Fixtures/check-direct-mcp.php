@@ -19,7 +19,9 @@ if (! $app->environment('testing') || DB::connection()->getDatabaseName() !== ge
 }
 $fixture = json_decode(file_get_contents($dir.'/fixture.json'), true, flags: JSON_THROW_ON_ERROR);
 $check = json_decode(file_get_contents($dir.'/check.json'), true, flags: JSON_THROW_ON_ERROR);
-$match = Task::query()->whereKey($check['task'])->where('created_by', $fixture['user'])->where('client_id', $fixture['client'])->exists();
+$task = Task::query()->whereKey($check['task'])->where('created_by', $fixture['user'])->where('client_id', $fixture['client'])->first();
+$match = $task && $task->due_at?->toDateString() === '2035-06-15' && $task->estimated_minutes === 45
+    && $task->checklistItems()->pluck('title')->all() === ['Inspect the synthetic record', 'Verify its receipt'];
 $receipt = DB::table('mcp_operation_receipts')->where('id', $check['receipt'])->where('principal_id', $fixture['id'])
     ->where('task_reference', 'E2E-1')->where('correlation_id', $check['correlation'])->exists();
 $expected = 1;

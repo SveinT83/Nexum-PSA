@@ -19,6 +19,8 @@ use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
 use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
+use App\Modules\Integration\Support\AgentTicketReadState;
+use App\Modules\Integration\Support\AgentTicketReplyDraft;
 use App\Modules\Integration\Support\AgentTaskScheduleCommands;
 use App\Modules\Integration\Support\AgentMarketingRecords;
 use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
@@ -138,7 +140,7 @@ final class AgentAccessRequestController extends Controller
         abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE,
             AgentTimebankCommands::REVERSAL_PACKAGE, AgentTaskScheduleCommands::PACKAGE, AgentMarketingRecords::PACKAGE, AgentTicketTimeTools::PACKAGE,
             AgentTicketTimeMaintenance::PACKAGE, AgentTicketPlannedLineTools::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE,
-            AgentSalesQuoteConversionPlans::PACKAGE], true)
+            AgentSalesQuoteConversionPlans::PACKAGE, AgentTicketReadState::PACKAGE, AgentTicketReplyDraft::PACKAGE], true)
             && ! isset($input['object_id']), 422);
         abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE, AgentPublicDiscovery::PACKAGE,
             AgentClientTimeUsage::PACKAGE, AgentQuickTimebankTools::PACKAGE, AgentContacts::PACKAGE, AgentRelationshipRecords::PACKAGE,

@@ -4,6 +4,7 @@ namespace App\Modules\Integration\Support;
 
 use App\Models\Core\User;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
@@ -134,6 +135,24 @@ final class AgentNativeOrganizationExecutor
             $current = AgentLicenceProviderTools::authorize($outer, $tool, $args, DB::transactionLevel() > 0);
             abort_unless((string) $current->id === (string) $token->id, 403);
         });
+    }
+
+    public static function prepareTicketReplyDraft(Request $outer, array $args): array
+    {
+        return DB::transaction(function () use ($outer, $args): array {
+            $ticket = AgentTicketReplyDraft::authorize($outer, $args);
+            $result = self::runRegistered($outer, AgentTicketReplyDraft::operation(), [
+                'path' => ['ticket' => $ticket->getRouteKey(), 'relationship' => (int) $args['relationship_id']],
+                'body' => Arr::only($args, ['mode', 'idempotency_key']),
+            ]);
+
+            if ($result['status'] !== 200) {
+                throw new HttpResponseException(response()->json($result['body'], $result['status'] >= 400 ? $result['status'] : 502)
+                    ->header('Cache-Control', 'no-store'));
+            }
+
+            return AgentTicketReplyDraft::project($result['body']);
+        }, 3);
     }
 
     private static function runRegistered(Request $outer, array $fixed, array $args, ?\Closure $licenceAuthorize = null): array

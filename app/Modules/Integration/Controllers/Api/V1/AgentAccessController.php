@@ -58,7 +58,9 @@ use App\Modules\Integration\Support\AgentTicketCommands;
 use App\Modules\Integration\Support\AgentTicketDocumentation;
 use App\Modules\Integration\Support\AgentTicketLinkedRecords;
 use App\Modules\Integration\Support\AgentTicketMailbox;
+use App\Modules\Integration\Support\AgentTicketReadState;
 use App\Modules\Integration\Support\AgentTicketRecords;
+use App\Modules\Integration\Support\AgentTicketReplyDraft;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
 use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
@@ -107,7 +109,9 @@ final class AgentAccessController extends Controller
         $allowed = array_fill_keys(AgentAccessIdentity::grants($principal)->distinct()->pluck('tool')->all(), true);
         $organization = array_fill_keys(AgentAccessIdentity::organizationGrants($principal)->pluck('tool')->all(), true);
         $clientWorkspace = AgentClientWorkspaceReads::operations();
-        $nativeAllowed = $organization || array_intersect_key($clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions() + AgentLicenceProviderTools::definitions(), $allowed)
+        $nativeCustomerTools = $clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
+            + AgentLicenceProviderTools::definitions() + AgentTicketReplyDraft::definitions() + AgentTicketReadState::nativeFilterDefinitions();
+        $nativeAllowed = $organization || array_intersect_key($nativeCustomerTools, $allowed)
             ? AgentNativeOrganizationExecutor::catalogueFilter($request, $principal) : null;
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
@@ -122,6 +126,8 @@ final class AgentAccessController extends Controller
                 && ($definition['pack'] !== AgentExternalTicketCommands::PACKAGE || AgentExternalTicketCommands::visible($request, $principal, $name))
                 && ($definition['pack'] !== AgentNativeOrganizationTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed(AgentNativeOrganizationTools::operations()[$name])))
+                && ($definition['pack'] !== AgentTicketReplyDraft::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed(AgentTicketReplyDraft::operation()) && AgentTicketReplyDraft::grants($principal)->exists()))
                 && ($definition['pack'] !== AgentClientWorkspaceReads::PACKAGE || ($nativeAllowed && $nativeAllowed($clientWorkspace[$name])))
                 && ($definition['pack'] !== AgentLicenceProviderTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentLicenceProviderTools::visible($name, $allowed)))
@@ -132,6 +138,8 @@ final class AgentAccessController extends Controller
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketTimeMaintenance::grant($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketPlannedLineTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketPlannedLineTools::grants($principal, $name)->exists()))
+                && ($definition['pack'] !== AgentTicketReadState::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketReadState::visible($principal, $name)))
                 && ($definition['pack'] !== AgentTicketCosts::PACKAGE || AgentTicketCosts::permitted($request, $name))
                 && ($definition['pack'] !== AgentTaskScheduleCommands::PACKAGE || AgentTaskScheduleCommands::visible($principal, $name))
                 && ($definition['pack'] !== AgentMarketingRecords::PACKAGE || AgentMarketingRecords::visible($principal, $name))
@@ -182,6 +190,7 @@ final class AgentAccessController extends Controller
             $rules[$field] = [$presence, ...match (rtrim($kind, '?')) {
                 'id' => ['integer', 'min:1'], 'cursor' => ['integer', 'min:0'],
                 'nullable_id' => ['nullable', 'integer', 'min:1'],
+                'task_estimate' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
                 'nullable_note' => ['nullable', 'string', 'max:10000'],
                 'sales_nullable_note' => ['nullable', 'string', 'max:4000'],
                 'sales_count' => ['nullable', 'integer', 'min:0', 'max:1000000'],
@@ -247,6 +256,7 @@ final class AgentAccessController extends Controller
                 'ticket_cost_amount' => ['numeric', 'min:0', 'max:9999999999.99'],
                 'ticket_cost_currency' => ['string', 'regex:/\A[A-Za-z]{3}\z/'],
                 'task_form_catalog' => [\Illuminate\Validation\Rule::in(AgentCustomerRecords::TASK_FORM_CATALOGS)],
+                'ticket_mail_reply_mode' => [\Illuminate\Validation\Rule::in(AgentTicketReplyDraft::MODES)],
                 'boolean' => ['boolean'],
                 'query' => ['string', 'min:1', 'max:180'],'direction' => ['in:asc,desc'],
                 'limit' => ['integer', 'between:1,100'], 'note' => ['string', 'max:10000'], 'uuid' => ['uuid'], 'date' => ['date_format:Y-m-d'],
@@ -264,6 +274,9 @@ final class AgentAccessController extends Controller
         abort_unless(Str::isUuid($correlation), 422);
         if ($definition['pack'] === AgentClientWorkspaceReads::PACKAGE) {
             return response()->json(AgentNativeOrganizationExecutor::readClientWorkspace($request, $tool, $args))->header('Cache-Control', 'no-store');
+        }
+        if ($tool === AgentTicketReplyDraft::TOOL) {
+            return response()->json(AgentNativeOrganizationExecutor::prepareTicketReplyDraft($request, $args))->header('Cache-Control', 'no-store');
         }
         if ($definition['pack'] === AgentLicenceProviderTools::PACKAGE) {
             if (! ($definition['write'] ?? false)) {

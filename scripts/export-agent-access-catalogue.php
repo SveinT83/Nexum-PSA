@@ -47,6 +47,8 @@ use App\Modules\Integration\Support\AgentTicketDocumentation;
 use App\Modules\Integration\Support\AgentTicketLinkedRecords;
 use App\Modules\Integration\Support\AgentTicketRelationshipRecords;
 use App\Modules\Integration\Support\AgentTicketMailbox;
+use App\Modules\Integration\Support\AgentTicketReplyDraft;
+use App\Modules\Integration\Support\AgentTicketReadState;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentWorkflowCommands;
@@ -58,6 +60,7 @@ $routes = [];
 foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, AgentCommercialRecords::class, AgentCommercialCommunication::class,
     AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentSalesQuotePdf::class, AgentSalesQuoteDraftTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
     AgentCustomerReportDiscovery::class,
+    AgentTicketReplyDraft::class, AgentTicketReadState::class,
     AgentSalesQuoteConversionPlans::class,
     AgentLicenceProviderTools::class,
     AgentExternalTicketCommands::class, AgentTimebankCommands::class, AgentRiskTools::class, AgentContractDrafts::class,
