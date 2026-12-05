@@ -322,7 +322,9 @@ final class AgentAccessTest extends TestCase
         $this->assertDatabaseCount('mcp_operation_receipts', 1);
         Queue::fake();
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
-            $actor->givePermissionTo(Permission::findOrCreate($definition['permission'], 'web'));
+            if ($definition['permission'] !== null) {
+                $actor->givePermissionTo(Permission::findOrCreate($definition['permission'], 'web'));
+            }
             DB::table('mcp_tool_grants')->insertOrIgnore(['principal_id' => $principal, 'client_id' => $client->id, 'tool' => $name]);
         }
         Auth::forgetGuards();

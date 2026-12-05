@@ -29,9 +29,10 @@ class ReportController extends Controller
     */
 
     #[OA\Get(path: '/api/v1/reports', operationId: 'getReports', summary: 'List available reports', security: [['bearerAuth' => []]], tags: ['Reports'], parameters: [
-        new OA\Parameter(name: 'domain', in: 'query', schema: new OA\Schema(type: 'string')),
-        new OA\Parameter(name: 'q', in: 'query', schema: new OA\Schema(type: 'string')),
-    ], responses: [new OA\Response(response: 200, description: 'Report list')])]
+        new OA\Parameter(name: 'domain', in: 'query', schema: new OA\Schema(type: 'string', maxLength: 100, nullable: true)),
+        new OA\Parameter(name: 'q', in: 'query', schema: new OA\Schema(type: 'string', maxLength: 255, nullable: true)),
+    ], responses: [new OA\Response(response: 200, description: 'Report definitions visible to the current caller', content: new OA\JsonContent(
+        type: 'object', required: ['data'], properties: [new OA\Property(property: 'data', type: 'array', items: new OA\Items(ref: '#/components/schemas/ReportMetadata'))], additionalProperties: false))])]
     public function index(Request $request, ReportRegistry $registry): AnonymousResourceCollection
     {
         $validated = $request->validate([
@@ -56,8 +57,10 @@ class ReportController extends Controller
     }
 
     #[OA\Get(path: '/api/v1/reports/{reportKey}', operationId: 'getReport', summary: 'View report metadata', security: [['bearerAuth' => []]], tags: ['Reports'], parameters: [
-        new OA\Parameter(name: 'reportKey', in: 'path', required: true, schema: new OA\Schema(type: 'string')),
-    ], responses: [new OA\Response(response: 200, description: 'Report metadata'), new OA\Response(response: 404, description: 'Report not found')])]
+        new OA\Parameter(name: 'reportKey', in: 'path', required: true, schema: new OA\Schema(type: 'string', pattern: '^[A-Za-z0-9_.-]+$')),
+    ], responses: [new OA\Response(response: 200, description: 'One report definition visible to the current caller', content: new OA\JsonContent(
+        type: 'object', required: ['data'], properties: [new OA\Property(property: 'data', ref: '#/components/schemas/ReportMetadata')], additionalProperties: false)),
+        new OA\Response(response: 404, description: 'Report not found')])]
     public function show(Request $request, ReportRegistry $registry, string $reportKey): ReportResource
     {
         $report = $registry

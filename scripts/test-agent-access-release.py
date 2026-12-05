@@ -68,8 +68,10 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual(result["paths"]["/synthetic/hosting-status"], before["paths"]["/synthetic/hosting-status"])
         self.assertEqual(result["components"]["schemas"]["InstalledOnly"], {"type": "integer"})
         self.assertEqual(result["x-release-example"], before["x-release-example"])
-        self.assertEqual(len(result["paths"]) - len(before["paths"]), 7)
-        self.assertEqual(len(result["components"]["schemas"]) - len(before["components"]["schemas"]), 8)
+        self.assertIn(OPENAPI["PREFIX"] + "organization-requests", result["paths"])
+        self.assertIn("AgentAccessOrganizationRequestInput", result["components"]["schemas"])
+        self.assertEqual(len(result["paths"]) - len(before["paths"]), 8)
+        self.assertEqual(len(result["components"]["schemas"]) - len(before["components"]["schemas"]), 9)
         self.assertEqual(merge(result, candidate), result)
         result["paths"][OPENAPI["PREFIX"] + "readiness"]["get"] = {"operationId": "conflicting"}
         with self.assertRaises(ValueError):

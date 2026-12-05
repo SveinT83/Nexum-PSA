@@ -31,7 +31,7 @@ final class AgentToolCatalogue
             + AgentCalendarTools::reads() + AgentStoragePurchases::definitions() + AgentTaskTemplates::definitions() + AgentSignalRecords::definitions()
             + AgentMarketingRecords::definitions() + AgentRelationshipRecords::definitions()
             + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
-            + AgentTicketTimeMaintenance::definitions()
+            + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
             + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions() + AgentTicketHistory::definitions()
             + AgentCommercialCatalog::definitions() + AgentNativeOrganizationTools::definitions() + AgentClientWorkspaceReads::definitions()
             + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads() + AgentDocumentationRecords::reads()
@@ -39,6 +39,8 @@ final class AgentToolCatalogue
             + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions()
             + AgentPublicDiscovery::definitions() + AgentClientTimeUsage::definitions() + AgentQuickTimebankTools::definitions()
             + AgentContacts::reads() + AgentTicketCosts::reads() + AgentTaskClassification::definitions() + AgentSalesQuoteDraftTools::reads()
+            + AgentCustomerReportDiscovery::definitions()
+            + AgentSalesQuoteConversionPlans::reads() + AgentLicenceProviderTools::definitions()
             + AgentBusinessCommands::definitions();
     }
 
@@ -69,6 +71,10 @@ final class AgentToolCatalogue
                 'quote_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999],
                 'quote_vat' => ['type' => 'number', 'minimum' => 0, 'maximum' => 100],
                 'quote_discount_type' => ['type' => 'string', 'enum' => ['amount', 'percent']],
+                'quote_conversion_status' => ['type' => 'string', 'enum' => AgentSalesQuoteConversionPlans::STATUSES],
+                'licence_issue_quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100000],
+                'licence_quantity' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100000],
+                'licence_provider_status' => ['type' => 'string', 'enum' => ['activate', 'suspend']],
                 'quote_cadence' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES)],
                 'sales_local_activity_type' => ['type' => 'string', 'enum' => AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES],
                 'contract_communication_kind' => ['type' => 'string', 'enum' => AgentCommercialCommunication::KINDS],

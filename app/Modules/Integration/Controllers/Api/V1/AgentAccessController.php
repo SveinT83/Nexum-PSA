@@ -15,7 +15,9 @@ use App\Modules\Integration\Support\AgentCommercialCommunication;
 use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientWorkspaceReads;
+use App\Modules\Integration\Support\AgentLicenceProviderTools;
 use App\Modules\Integration\Support\AgentClientTimeReports;
+use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentContacts;
@@ -34,6 +36,7 @@ use App\Modules\Integration\Support\AgentTicketHistory;
 use App\Modules\Integration\Support\AgentCommercialCatalog;
 use App\Modules\Integration\Support\AgentNativeOrganizationTools;
 use App\Modules\Integration\Support\AgentNativeOrganizationExecutor;
+use App\Modules\Integration\Support\AgentNativeReportDiscoveryPolicy;
 use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentRecordPage;
 use App\Modules\Integration\Support\AgentRiskTools;
@@ -49,6 +52,7 @@ use App\Modules\Integration\Support\AgentSalesQuotePdf;
 use App\Modules\Integration\Support\AgentSalesQuotes;
 use App\Modules\Integration\Support\AgentSalesOpportunityTools;
 use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
+use App\Modules\Integration\Support\AgentSalesQuoteConversionPlans;
 use App\Modules\Integration\Support\AgentTicketCommands;
 use App\Modules\Integration\Support\AgentTicketDocumentation;
 use App\Modules\Integration\Support\AgentTicketLinkedRecords;
@@ -56,6 +60,7 @@ use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Integration\Support\AgentTicketRecords;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
+use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
 use App\Modules\Integration\Support\AgentTicketCosts;
 use App\Modules\Integration\Support\AgentTicketRelationshipRecords;
 use App\Modules\Integration\Support\AgentTicketWorkflowRecords;
@@ -100,7 +105,7 @@ final class AgentAccessController extends Controller
         $allowed = array_fill_keys(AgentAccessIdentity::grants($principal)->distinct()->pluck('tool')->all(), true);
         $organization = array_fill_keys(AgentAccessIdentity::organizationGrants($principal)->pluck('tool')->all(), true);
         $clientWorkspace = AgentClientWorkspaceReads::operations();
-        $nativeAllowed = $organization || array_intersect_key($clientWorkspace + AgentTicketTimeMaintenance::definitions(), $allowed)
+        $nativeAllowed = $organization || array_intersect_key($clientWorkspace + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions() + AgentLicenceProviderTools::definitions(), $allowed)
             ? AgentNativeOrganizationExecutor::catalogueFilter($request, $principal) : null;
         $tools = array_values(AgentManagementTools::contracts($request, $principal));
         foreach (AgentToolCatalogue::definitions() as $name => $definition) {
@@ -109,21 +114,27 @@ final class AgentAccessController extends Controller
                 'organization' => isset($organization[$name]),
                 default => false,
             };
-            if ($granted && AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permitted($request, $principal, $definition['permission'])
+            if ($granted && AgentToolCatalogue::eligible($definition, $principal->kind) && $this->permittedTool($request, $principal, $name, $definition)
                 && ($definition['pack'] !== AgentClientTimeReports::PACKAGE || AgentClientTimeReports::visible($request))
+                && ($definition['pack'] !== AgentCustomerReportDiscovery::PACKAGE || AgentCustomerReportDiscovery::visible($request->user()))
                 && ($definition['pack'] !== AgentExternalTicketCommands::PACKAGE || AgentExternalTicketCommands::visible($request, $principal, $name))
                 && ($definition['pack'] !== AgentNativeOrganizationTools::PACKAGE
                     || ($nativeAllowed && $nativeAllowed(AgentNativeOrganizationTools::operations()[$name])))
                 && ($definition['pack'] !== AgentClientWorkspaceReads::PACKAGE || ($nativeAllowed && $nativeAllowed($clientWorkspace[$name])))
+                && ($definition['pack'] !== AgentLicenceProviderTools::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed($definition) && AgentLicenceProviderTools::visible($name, $allowed)))
                 && ($definition['pack'] !== AgentContractDrafts::PACKAGE || AgentContractDrafts::visible($principal, $name, $definition))
                 && ($definition['pack'] !== AgentClientProfileTools::PACKAGE || AgentClientProfileTools::visible($principal, $name))
                 && ($definition['pack'] !== AgentTicketTimeTools::PACKAGE || AgentTicketTimeTools::visible($principal, $name))
                 && ($definition['pack'] !== AgentTicketTimeMaintenance::PACKAGE
                     || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketTimeMaintenance::grant($principal, $name)->exists()))
+                && ($definition['pack'] !== AgentTicketPlannedLineTools::PACKAGE
+                    || ($nativeAllowed && $nativeAllowed($definition) && AgentTicketPlannedLineTools::grants($principal, $name)->exists()))
                 && ($definition['pack'] !== AgentTicketCosts::PACKAGE || AgentTicketCosts::permitted($request, $name))
                 && ($definition['pack'] !== AgentTaskScheduleCommands::PACKAGE || AgentTaskScheduleCommands::visible($principal, $name))
                 && ($definition['pack'] !== AgentMarketingRecords::PACKAGE || AgentMarketingRecords::visible($principal, $name))
                 && ($definition['pack'] !== AgentSalesQuoteDraftTools::PACKAGE || AgentSalesQuoteDraftTools::visible($principal, $name))
+                && ($definition['pack'] !== AgentSalesQuoteConversionPlans::PACKAGE || AgentSalesQuoteConversionPlans::visible($principal, $name))
                 && ($definition['pack'] !== AgentRelationshipRecords::PACKAGE || AgentRelationshipRecords::visible($principal, $name))
                 && ($definition['pack'] !== AgentPublicDiscovery::PACKAGE || AgentPublicDiscovery::visible($request, $principal))) {
                 $tools[] = AgentToolCatalogue::contract($name, $definition);
@@ -140,7 +151,7 @@ final class AgentAccessController extends Controller
         }
         $definition = AgentToolCatalogue::definitions()[$tool] ?? null;
         $caller = app(AgentAccessIdentity::class)->require($request);
-        abort_unless($definition && AgentToolCatalogue::eligible($definition, $caller->kind) && $this->permitted($request, $caller, $definition['permission'])
+        abort_unless($definition && AgentToolCatalogue::eligible($definition, $caller->kind) && $this->permittedTool($request, $caller, $tool, $definition)
             && match ($definition['scope'] ?? 'customer') {
                 'customer' => AgentAccessIdentity::grants($caller)->where('tool', $tool)->exists(),
                 'organization' => AgentAccessIdentity::allowsOrganizationTool($caller, $tool),
@@ -151,6 +162,9 @@ final class AgentAccessController extends Controller
         }
         if ($definition['pack'] === AgentSalesQuoteDraftTools::PACKAGE) {
             abort_unless(AgentSalesQuoteDraftTools::visible($caller, $tool), 403);
+        }
+        if ($definition['pack'] === AgentSalesQuoteConversionPlans::PACKAGE) {
+            abort_unless(AgentSalesQuoteConversionPlans::visible($caller, $tool), 403);
         }
         if ($definition['pack'] === AgentNativeOrganizationTools::PACKAGE) {
             abort_unless(AgentNativeOrganizationExecutor::canInvoke($request, $caller, AgentNativeOrganizationTools::operations()[$tool]), 403);
@@ -178,6 +192,10 @@ final class AgentAccessController extends Controller
                 'quote_amount' => ['numeric', 'min:0', 'max:9999999'],
                 'quote_vat' => ['numeric', 'min:0', 'max:100'],
                 'quote_discount_type' => ['in:amount,percent'],
+                'quote_conversion_status' => [\Illuminate\Validation\Rule::in(AgentSalesQuoteConversionPlans::STATUSES)],
+                'licence_issue_quantity' => ['integer', 'between:1,100000'],
+                'licence_quantity' => ['integer', 'between:0,100000'],
+                'licence_provider_status' => ['in:activate,suspend'],
                 'quote_cadence' => [\Illuminate\Validation\Rule::in(array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES))],
                 'sales_local_activity_type' => [\Illuminate\Validation\Rule::in(AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES)],
                 'contract_communication_kind' => [\Illuminate\Validation\Rule::in(AgentCommercialCommunication::KINDS)],
@@ -245,6 +263,14 @@ final class AgentAccessController extends Controller
         if ($definition['pack'] === AgentClientWorkspaceReads::PACKAGE) {
             return response()->json(AgentNativeOrganizationExecutor::readClientWorkspace($request, $tool, $args))->header('Cache-Control', 'no-store');
         }
+        if ($definition['pack'] === AgentLicenceProviderTools::PACKAGE) {
+            if (! ($definition['write'] ?? false)) {
+                return response()->json(AgentLicenceProviderTools::receipt($request, $tool, $args))->header('Cache-Control', 'no-store');
+            }
+            $result = AgentNativeOrganizationExecutor::writeClientLicence($request, $tool, $args);
+
+            return response()->json($result['body'], $result['status'])->header('Cache-Control', 'no-store');
+        }
         if ($tool === AgentExternalTicketCommands::ESCALATE) {
             abort_unless(AgentToolCatalogue::eligible($definition, $caller->kind), 403);
 
@@ -273,6 +299,10 @@ final class AgentAccessController extends Controller
         }
         if ($definition['pack'] === AgentTicketTimeMaintenance::PACKAGE) {
             return response()->json(AgentTicketTimeMaintenance::dispatch($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
+                ->header('Cache-Control', 'no-store');
+        }
+        if ($definition['pack'] === AgentTicketPlannedLineTools::PACKAGE) {
+            return response()->json(AgentTicketPlannedLineTools::dispatch($request, $tool, $args, $correlation, $data['task_reference'] ?? null))
                 ->header('Cache-Control', 'no-store');
         }
         if ($definition['pack'] === AgentContractDrafts::PACKAGE && ($definition['write'] ?? false)) {
@@ -337,6 +367,7 @@ final class AgentAccessController extends Controller
                     isset(AgentSalesQuotes::reads()[$tool]) => AgentSalesQuotes::read($tool, $args),
                     isset(AgentSalesOpportunityTools::reads()[$tool]) => AgentSalesOpportunityTools::read($tool, $args, $request),
                     isset(AgentSalesQuoteDraftTools::reads()[$tool]) => AgentSalesQuoteDraftTools::read($tool, $args, $principal),
+                    $tool === AgentSalesQuoteConversionPlans::READ => AgentSalesQuoteConversionPlans::read($args, $principal),
                     isset(AgentSalesLeadTools::reads()[$tool]) => AgentSalesLeadTools::read($tool, $args),
                     isset(AgentRiskTools::reads()[$tool]) => AgentRiskTools::read($tool, $args, $request, $principal),
                     isset(AgentCalendarTools::reads()[$tool]) => AgentCalendarTools::read($tool, $args, $request),
@@ -347,6 +378,7 @@ final class AgentAccessController extends Controller
                     isset(AgentCommercialCommunication::reads()[$tool]) => AgentCommercialCommunication::read($tool, $args, $request),
                     isset(AgentCommercialRecords::definitions()[$tool]) => AgentCommercialRecords::read($tool, $args, $request),
                     $definition['pack'] === AgentClientTimeReports::PACKAGE => AgentClientTimeReports::read($tool, $args, $request),
+                    isset(AgentCustomerReportDiscovery::definitions()[$tool]) => AgentCustomerReportDiscovery::read($tool, $args, $request->user()),
                     isset(AgentBusinessCommands::definitions()[$tool]) => AgentBusinessCommands::execute($request, $principal, $tool, $args, $correlation, $data['task_reference'] ?? null),
                     isset(AgentTicketRecords::definitions()[$tool]) => AgentTicketRecords::read($tool, $this->ticket($client, $ticketId), $args, $request),
                     $tool === AgentTicketCosts::PICK_PREVIEW => AgentTicketCosts::read($args, $request),
@@ -378,6 +410,16 @@ final class AgentAccessController extends Controller
         $client = Client::query()->findOrFail($id);
 
         return $client->only(['id', 'notes']) + ['revision' => \App\Modules\Clients\Support\ClientRevision::of($client)];
+    }
+
+    private function permittedTool(Request $request, stdClass $principal, string $tool, array $definition): bool
+    {
+        if (AgentNativeReportDiscoveryPolicy::tool($tool)) {
+            return true;
+        }
+        $permission = $definition['permission'] ?? null;
+
+        return is_string($permission) && $permission !== '' && $this->permitted($request, $principal, $permission);
     }
 
     private function permitted(Request $request, stdClass $principal, string $permission): bool

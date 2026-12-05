@@ -79,8 +79,18 @@ final class AgentNativeOrganizationTools
 
     public static function nativeOperations(): array
     {
-        return array_map(static fn ($op) => ['method' => $op['method'], 'path' => $op['path'],
-            'parity' => ['status' => 'partial', 'evidence' => 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.']], self::operations());
+        return array_map(static function (array $op): array {
+            $evidence = null;
+            if (AgentNativeReportDiscoveryPolicy::applies($op)) {
+                $evidence = 'Original ReportRegistry index and detail responses are compared with both named organization tools under the same actor and current permissions.';
+            } elseif (preg_match('/^api\.v1\.taxonomy\.(categories|tags)\.(index:GET|show:GET|store:POST|update:PUT|update:PATCH|destroy:DELETE)$/D', $op['routeName'].':'.$op['method'])) {
+                $evidence = 'NativeReferenceActorTest compares all twelve named Taxonomy tools with their original HTTP status and full JSON resources, including filtered pagination and committed deletion.';
+            }
+            return ['method' => $op['method'], 'path' => $op['path'], 'parity' => [
+                'status' => $evidence === null ? 'partial' : 'verified',
+                'evidence' => $evidence ?? 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.',
+            ]];
+        }, self::operations());
     }
 
     public static function dispatch(Request $outer, string $name): JsonResponse
@@ -119,7 +129,7 @@ final class AgentNativeOrganizationTools
             if ($existing) {
                 abort_unless((string) $existing->native_token_id === (string) $token->id && $existing->department === $principal->department, 403);
                 abort_unless(hash_equals($existing->fingerprint, $fingerprint), 409);
-                return json_decode($existing->result, true, flags: JSON_THROW_ON_ERROR);
+                return self::response($op, json_decode($existing->result, true, flags: JSON_THROW_ON_ERROR));
             }
             abort_if($receiptOnly, 404, 'No committed receipt for this operation.');
             if (in_array('Idempotency-Key', array_column($op['parameters'], 'name'), true)) {
@@ -161,6 +171,25 @@ final class AgentNativeOrganizationTools
 
     private static function project(mixed $value, array|bool $shape): mixed
     {
+        if (isset($shape['variants'])) {
+            $out = null;
+            foreach ($shape['variants'] as $variant) {
+                $matches = $variant === true || (is_array($value)
+                    ? (array_is_list($value) ? isset($variant['list']) || ($value === [] && isset($variant['fields'])) : isset($variant['fields']))
+                    : isset($variant['scalar']));
+                if ($matches) {
+                    $projected = self::project($value, $variant);
+                    $out = is_array($out) && is_array($projected) ? array_replace_recursive($out, $projected) : $projected;
+                }
+            }
+            return $out;
+        }
+        if ($value === null || (isset($shape['scalar']) && is_array($value))) {
+            return null;
+        }
+        if (is_array($shape) && ! isset($shape['scalar']) && ! is_array($value)) {
+            return null;
+        }
         if (is_string($value)) {
             return preg_replace([
                 '~-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)~s',

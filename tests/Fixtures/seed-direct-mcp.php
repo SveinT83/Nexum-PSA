@@ -39,12 +39,23 @@ foreach (['nexum.tasks.create', 'nexum.tasks.create_receipt', 'nexum.tasks.conte
 }
 file_put_contents($dir.'/native-bearer', $token->plainTextToken);
 $actor->givePermissionTo(Permission::findOrCreate('taxonomy.view', 'web'));
+$actor->givePermissionTo(Permission::findOrCreate('taxonomy.manage_categories', 'web'));
 $actor->givePermissionTo(Permission::findOrCreate('taxonomy.manage_tags', 'web'));
-$native = $actor->createToken('disposable-native-taxonomy', ['taxonomy.create', 'taxonomy.read'], now()->addMinutes(10));
-file_put_contents($dir.'/native-taxonomy-bearer', $native->plainTextToken);
-foreach (['nexum.org.taxonomy.tags.store.post', 'nexum.org.taxonomy.tags.show.get'] as $name) {
+$actor->givePermissionTo(Permission::findOrCreate('report.view', 'web'));
+$native = $actor->createToken('disposable-native-reference', ['taxonomy.read', 'taxonomy.create', 'taxonomy.update',
+    'taxonomy.delete', 'report.read'], now()->addMinutes(10));
+$readOnly = $actor->createToken('disposable-native-taxonomy-read', ['taxonomy.read'], now()->addMinutes(10));
+file_put_contents($dir.'/native-reference-bearer', $native->plainTextToken);
+file_put_contents($dir.'/native-reference-readonly-bearer', $readOnly->plainTextToken);
+$organizationTools = ['nexum.org.reports.index.get', 'nexum.org.reports.show.get'];
+foreach (['categories', 'tags'] as $catalogue) {
+    foreach (['index.get', 'show.get', 'store.post', 'update.patch', 'update.put', 'destroy.delete'] as $operation) {
+        $organizationTools[] = 'nexum.org.taxonomy.'.$catalogue.'.'.$operation;
+    }
+}
+$org = ['organization_id' => config('agent-access.organization_id'), 'environment' => 'test'];
+foreach ($organizationTools as $name) {
     $approval = (string) Str::uuid();
-    $org = ['organization_id' => config('agent-access.organization_id'), 'environment' => 'test'];
     DB::table('mcp_access_requests')->insert($org + ['id' => $approval, 'requester_id' => $id, 'target_id' => $id,
         'target_user_id' => $actor->id, 'target_kind' => 'agent', 'scope' => 'organization', 'package' => 'native_organization',
         'target_tool' => $name, 'tools' => json_encode([$name], JSON_THROW_ON_ERROR), 'operation' => 'grant',

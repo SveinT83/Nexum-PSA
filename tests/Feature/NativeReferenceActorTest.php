@@ -63,6 +63,70 @@ final class NativeReferenceActorTest extends TestCase
         $this->native('POST', '/api/v1/commercial/services', $token, ['name' => 'Synthetic hidden service'])->assertForbidden();
     }
 
+    public function test_twelve_taxonomy_tools_match_the_native_status_and_complete_resources(): void
+    {
+        $this->freezeSecond();
+        config(['agent-access.organization_id' => (string) Str::uuid(), 'agent-access.environment' => 'test']);
+        $id = (string) Str::uuid();
+        $actor = $this->machine(['taxonomy.view', 'taxonomy.manage_categories', 'taxonomy.manage_tags'], $id);
+        $caller = $this->bind($actor, $id, 'agent', 'nexum.mcp.use');
+        $token = $actor->createToken('Synthetic resource comparison', ['taxonomy.read', 'taxonomy.create',
+            'taxonomy.update', 'taxonomy.delete'], now()->addHour())->plainTextToken;
+        $headers = $caller + ['X-Nexum-Native-Bearer' => 'Bearer '.$token];
+        foreach (['categories' => 'category', 'tags' => 'tag'] as $collection => $singular) {
+            $resource = '/api/v1/taxonomy/'.$collection;
+            $record = null;
+            $label = 'Synthetic resource comparison '.$singular;
+            $fields = $collection === 'categories' ? ['type' => 'service', 'is_active' => false] : [
+                'color' => '#466677', 'active' => false, 'icon' => 'archive',
+            ];
+            foreach (['store' => 'POST', 'index' => 'GET', 'show' => 'GET', 'update.put' => 'PUT',
+                'update.patch' => 'PATCH', 'destroy' => 'DELETE'] as $action => $method) {
+                $name = 'nexum.org.taxonomy.'.$collection.'.'.explode('.', $action)[0].'.'.strtolower($method);
+                $requestId = (string) Str::uuid();
+                $scope = ['organization_id' => config('agent-access.organization_id'), 'environment' => 'test'];
+                DB::table('mcp_access_requests')->insert($scope + ['id' => $requestId, 'requester_id' => $id, 'target_id' => $id,
+                    'target_user_id' => $actor->id, 'target_kind' => 'agent', 'scope' => 'organization', 'package' => 'native_organization',
+                    'target_tool' => $name, 'tools' => json_encode([$name], JSON_THROW_ON_ERROR), 'operation' => 'grant',
+                    'status' => 'applied', 'expires_at' => now()->addHour(), 'grant_expires_at' => now()->addHour()]);
+                DB::table('mcp_organization_tool_grants')->insert($scope + ['principal_id' => $id, 'user_id' => $actor->id, 'department' => 'fixtures',
+                    'principal_kind' => 'agent', 'request_id' => $requestId, 'tool' => $name, 'expires_at' => now()->addHour()]);
+
+                $args = $method === 'GET' ? [] : ['idempotency_key' => (string) Str::uuid()];
+                $path = $resource;
+                if (! in_array($action, ['store', 'index'], true)) {
+                    $args['path'] = [$singular => $record];
+                    $path .= '/'.$record;
+                }
+                if ($action === 'index') {
+                    $args['query'] = ['q' => $label, 'page' => 1, 'per_page' => 1];
+                    $path .= '?'.http_build_query($args['query'], '', '&', PHP_QUERY_RFC3986);
+                }
+                if (in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+                    $args['body'] = ['name' => $label.' '.$method, 'description' => 'Synthetic metadata'] + $fields;
+                }
+                // Run both routes from the same database state, including the generated record ID.
+                DB::beginTransaction();
+                try {
+                    $expected = $this->native($method, $path, $token, $args['body'] ?? [])->assertSuccessful();
+                } finally {
+                    DB::rollBack();
+                }
+                $response = $this->mcp('POST', '/api/v1/agent-access/tools/'.$name, $headers, ['arguments' => $args])->assertOk();
+                $response->assertJsonPath('status', $expected->status());
+                if ($method === 'DELETE') {
+                    $response->assertJsonPath('body', null);
+                    $this->assertSoftDeleted($collection, ['id' => $record]);
+                } else {
+                    $expected->assertExactJson($response->json('body'));
+                }
+                if ($action === 'store') {
+                    $record = $response->json('body.data.id');
+                }
+            }
+        }
+    }
+
     public function test_named_organization_tools_allow_taxonomy_machine_and_recheck_its_current_role(): void
     {
         config(['agent-access.organization_id' => (string) Str::uuid(), 'agent-access.environment' => 'test']);

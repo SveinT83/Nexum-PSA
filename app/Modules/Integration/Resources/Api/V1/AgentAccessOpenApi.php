@@ -12,6 +12,7 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'name', type: 'string'),
     new OA\Property(property: 'description', type: 'string'),
     new OA\Property(property: 'scope', type: 'string', enum: ['customer', 'organization']),
+    new OA\Property(property: 'nativeAuthorization', type: 'boolean', description: 'Requires a separately scoped native Nexum bearer for this same identity.'),
     new OA\Property(property: 'inputSchema', type: 'object', description: 'JSON Schema for the named tool'),
     new OA\Property(property: 'annotations', type: 'object', required: ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'], additionalProperties: new OA\AdditionalProperties(type: 'boolean')),
 ])]
@@ -22,7 +23,7 @@ use OpenApi\Attributes as OA;
 ])]
 #[OA\Schema(schema: 'AgentAccessPackageTool', type: 'object', required: ['name', 'permission'], properties: [
     new OA\Property(property: 'name', type: 'string'),
-    new OA\Property(property: 'permission', type: 'string'),
+    new OA\Property(property: 'permission', type: 'string', nullable: true, description: 'Route-level permission, when configured. Native Report discovery checks per-report visibility.'),
     new OA\Property(property: 'additional_permissions', type: 'array', items: new OA\Items(type: 'string')),
     new OA\Property(property: 'scope', type: 'string', enum: ['customer', 'organization']),
 ])]
@@ -81,6 +82,7 @@ final class AgentAccessOpenApi
         path: '/api/v1/agent-access/catalogue', operationId: 'agentAccessCatalogue', summary: 'List the effective named tools, schemas and native identity',
         security: [['bearerAuth' => []]], tags: ['Agent Access'],
         parameters: [
+            new OA\Parameter(name: 'X-Nexum-Native-Bearer', in: 'header', required: false, description: 'Adapter-managed native bearer for tools requiring native API authorization.', schema: new OA\Schema(type: 'string', writeOnly: true)),
             new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
             new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
@@ -214,6 +216,7 @@ final class AgentAccessOpenApi
         path: '/api/v1/agent-access/tools/{tool}', operationId: 'agentAccessExecute', summary: 'Execute one named operation from the current catalogue using its declared arguments',
         security: [['bearerAuth' => []]], tags: ['Agent Access'],
         parameters: [
+            new OA\Parameter(name: 'X-Nexum-Native-Bearer', in: 'header', required: false, description: 'Required when the selected tool declares nativeAuthorization.', schema: new OA\Schema(type: 'string', writeOnly: true)),
             new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
             new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
             new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),

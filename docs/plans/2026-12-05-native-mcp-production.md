@@ -15,7 +15,7 @@ python3 scripts/stage-agent-access-binding.py --stage "$release_stage"
 python3 scripts/stage-agent-access-binding.py --verify "$release_stage"
 ```
 
-4. Prepare the public OpenAPI descriptor outside served storage. The deployed hosting intake has optional quote-signature headers, a hosting-status operation and its own schemas. The active descriptor resides in shared storage across releases. Use a protected copy of the descriptor read from the live host. Extract the candidate descriptor from the approved Git commit using `git show` in a reviewed source checkout. The preparation command adds only the seven reviewed native operations, eight schemas and the Agent Access tag. It checks shared security-scheme compatibility and rejects conflicting names. [Intake release record](https://github.com/SveinT83/Nexum-PSA/issues/425)
+4. Prepare the public OpenAPI descriptor outside served storage. The deployed hosting intake has optional quote-signature headers, a hosting-status operation and its own schemas. The active descriptor resides in shared storage across releases. Use a protected copy of the descriptor read from the live host. Extract the candidate descriptor from the approved Git commit using `git show` in a reviewed source checkout. The preparation command adds only the eight reviewed native operations, nine schemas and the Agent Access tag. It checks shared security-scheme compatibility and rejects conflicting names. [Intake release record](https://github.com/SveinT83/Nexum-PSA/issues/425)
 
 ```sh
 umask 077

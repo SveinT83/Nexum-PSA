@@ -9,6 +9,7 @@ use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Facade;
 use JsonException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -84,6 +85,9 @@ final class AgentNativeOrganizationExecutor
             || ! is_array($additional)) {
             return false;
         }
+        if (AgentNativeReportDiscoveryPolicy::applies($operation)) {
+            return true;
+        }
 
         return collect([$operation['permission'] ?? null, ...$additional])->every(fn ($permission): bool =>
             is_string($permission) && $permission !== '' && ($principal->kind === 'agent'
@@ -119,7 +123,20 @@ final class AgentNativeOrganizationExecutor
         return AgentClientWorkspaceReads::project($op, $result['body']);
     }
 
-    private static function runRegistered(Request $outer, array $fixed, array $args): array
+    public static function writeClientLicence(Request $outer, string $tool, array $args): array
+    {
+        $operation = AgentLicenceProviderTools::operations()[$tool] ?? abort(404);
+        $token = AgentLicenceProviderTools::authorize($outer, $tool, $args);
+        abort_unless(config('clients-api.provider_writes_enabled'), 409, 'Client API provider writes are disabled.');
+        abort_unless(DB::transactionLevel() === 0, 503, 'A provider command requires a separately committed intent.');
+
+        return self::runRegistered($outer, $operation, AgentLicenceProviderTools::arguments($operation, $args), function () use ($outer, $tool, $args, $token): void {
+            $current = AgentLicenceProviderTools::authorize($outer, $tool, $args, DB::transactionLevel() > 0);
+            abort_unless((string) $current->id === (string) $token->id, 403);
+        });
+    }
+
+    private static function runRegistered(Request $outer, array $fixed, array $args, ?\Closure $licenceAuthorize = null): array
     {
         $authorization = self::bearer($outer);
         $inner = self::request($outer, $fixed, $args, $authorization);
@@ -128,6 +145,10 @@ final class AgentNativeOrganizationExecutor
         abort_unless($route->getName() === $fixed['routeName'] && $route->getActionName() === $fixed['action']
             && '/'.$route->uri() === $fixed['path'] && $inner->getMethod() === $fixed['method']
             && in_array('auth:sanctum', $route->middleware(), true), 404);
+        if ($licenceAuthorize) {
+            abort_unless(($route->defaults['licence_action'] ?? null) === $fixed['kind'] && ! ($route->defaults['clients_portal'] ?? false), 404);
+            $inner->attributes->set('direct_mcp_licence_authorize', $licenceAuthorize);
+        }
 
         $tokenId = explode('|', substr($authorization, 7), 2)[0];
 

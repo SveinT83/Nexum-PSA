@@ -10,15 +10,20 @@ use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentContacts;
+use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentExternalTicketCommands;
 use App\Modules\Integration\Support\AgentGrantObject;
+use App\Modules\Integration\Support\AgentNativeReportDiscoveryPolicy;
 use App\Modules\Integration\Support\AgentPublicDiscovery;
 use App\Modules\Integration\Support\AgentQuickTimebankTools;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
+use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
 use App\Modules\Integration\Support\AgentTaskScheduleCommands;
 use App\Modules\Integration\Support\AgentMarketingRecords;
 use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
+use App\Modules\Integration\Support\AgentSalesQuoteConversionPlans;
+use App\Modules\Integration\Support\AgentLicenceProviderTools;
 use App\Modules\Integration\Support\AgentRelationshipRecords;
 use App\Modules\Integration\Support\AgentTimebankCommands;
 use App\Modules\Integration\Support\AgentToolCatalogue;
@@ -99,6 +104,7 @@ final class AgentAccessRequestController extends Controller
             $tool = $input['tool_name'];
             $definition = AgentToolCatalogue::definitions()[$tool] ?? [];
             abort_unless(($definition['scope'] ?? null) === 'organization', 422);
+            abort_unless(is_string($definition['permission'] ?? null) || AgentNativeReportDiscoveryPolicy::tool($tool), 422);
             $target = DB::table('mcp_principals')->where('id', $input['target_id'])->where('organization_id', $who->organization_id)
                 ->where('environment', $who->environment)->whereIn('kind', ['employee', 'agent'])->first();
             abort_unless($target, 404);
@@ -131,11 +137,15 @@ final class AgentAccessRequestController extends Controller
         abort_if(array_diff(array_keys($request->all()), array_keys($input)), 422);
         abort_if(in_array($input['package'] ?? null, [AgentExternalTicketCommands::PACKAGE, AgentTimebankCommands::PACKAGE,
             AgentTimebankCommands::REVERSAL_PACKAGE, AgentTaskScheduleCommands::PACKAGE, AgentMarketingRecords::PACKAGE, AgentTicketTimeTools::PACKAGE,
-            AgentTicketTimeMaintenance::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE], true)
+            AgentTicketTimeMaintenance::PACKAGE, AgentTicketPlannedLineTools::PACKAGE, AgentSalesQuoteDraftTools::PACKAGE,
+            AgentSalesQuoteConversionPlans::PACKAGE], true)
             && ! isset($input['object_id']), 422);
         abort_if(in_array($input['package'] ?? null, [AgentContractDrafts::PACKAGE, AgentClientProfileTools::PACKAGE, AgentPublicDiscovery::PACKAGE,
-            AgentClientTimeUsage::PACKAGE, AgentQuickTimebankTools::PACKAGE, AgentContacts::PACKAGE, AgentRelationshipRecords::PACKAGE], true)
+            AgentClientTimeUsage::PACKAGE, AgentQuickTimebankTools::PACKAGE, AgentContacts::PACKAGE, AgentRelationshipRecords::PACKAGE,
+            AgentCustomerReportDiscovery::PACKAGE], true)
             && ! isset($input['tool_name']), 422);
+        abort_if(($input['package'] ?? null) === AgentLicenceProviderTools::PACKAGE
+            && ! isset(AgentLicenceProviderTools::operations()[$input['tool_name'] ?? '']), 422);
         if ($deactivation) {
             $input += ['package' => 'access', 'operation' => 'deactivate', 'client_id' => null];
         }
@@ -311,8 +321,11 @@ final class AgentAccessRequestController extends Controller
         abort_unless($agent
             ? $actor->isSystemActor() && $actor->isDisabled() && $actor->system_actor_key === 'agentkontoret:'.$target->id
             : $actor->isActive() && ! $actor->isSystemActor(), 409);
+        if (AgentNativeReportDiscoveryPolicy::tool($row->target_tool)) {
+            return;
+        }
         $required = [$definition['permission'], ...($definition['additionalPermissions'] ?? [])];
-        abort_unless(collect($required)->every(fn (string $group) => collect(explode('|', $group))->contains(fn (string $right) => $agent
+        abort_unless(collect($required)->every(fn ($group) => is_string($group) && $group !== '' && collect(explode('|', $group))->contains(fn (string $right) => $agent
             ? $actor->checkPermissionTo($right, 'web')
             : app(EnforceTechRoutePermission::class)->allowsActor($actor, $right))), 403);
     }

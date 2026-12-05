@@ -19,12 +19,14 @@ use App\Modules\Integration\Support\AgentCommercialRecords;
 use App\Modules\Integration\Support\AgentClientProfileTools;
 use App\Modules\Integration\Support\AgentClientWorkspaceReads;
 use App\Modules\Integration\Support\AgentClientTimeReports;
+use App\Modules\Integration\Support\AgentCustomerReportDiscovery;
 use App\Modules\Integration\Support\AgentClientTimeUsage;
 use App\Modules\Integration\Support\AgentManualAssets;
 use App\Modules\Integration\Support\AgentContractDrafts;
 use App\Modules\Integration\Support\AgentContacts;
 use App\Modules\Integration\Support\AgentTicketTimeTools;
 use App\Modules\Integration\Support\AgentTicketTimeMaintenance;
+use App\Modules\Integration\Support\AgentTicketPlannedLineTools;
 use App\Modules\Integration\Support\AgentTicketCosts;
 use App\Modules\Integration\Support\AgentRiskTools;
 use App\Modules\Integration\Support\AgentSignalRecords;
@@ -37,6 +39,8 @@ use App\Modules\Integration\Support\AgentRelationshipRecords;
 use App\Modules\Integration\Support\AgentSalesLeadTools;
 use App\Modules\Integration\Support\AgentSalesOpportunityTools;
 use App\Modules\Integration\Support\AgentSalesQuoteDraftTools;
+use App\Modules\Integration\Support\AgentSalesQuoteConversionPlans;
+use App\Modules\Integration\Support\AgentLicenceProviderTools;
 use App\Modules\Integration\Support\AgentSalesQuotePdf;
 use App\Modules\Integration\Support\AgentToolCatalogue;
 use App\Modules\Integration\Support\AgentTicketDocumentation;
@@ -53,13 +57,16 @@ $tools = [];
 $routes = [];
 foreach ([AgentTicketRelationshipRecords::class, AgentWorkflowCommands::class, AgentCommercialRecords::class, AgentCommercialCommunication::class,
     AgentSalesLeadTools::class, AgentSalesOpportunityTools::class, AgentSalesQuotePdf::class, AgentSalesQuoteDraftTools::class, AgentClientTimeReports::class, AgentManualAssets::class, AgentTicketMailbox::class,
+    AgentCustomerReportDiscovery::class,
+    AgentSalesQuoteConversionPlans::class,
+    AgentLicenceProviderTools::class,
     AgentExternalTicketCommands::class, AgentTimebankCommands::class, AgentRiskTools::class, AgentContractDrafts::class,
     AgentTicketDocumentation::class, AgentTicketLinkedRecords::class, AgentClientProfileTools::class, AgentEconomyOrders::class,
     AgentNativeOrganizationTools::class, AgentClientWorkspaceReads::class, AgentCommercialCatalog::class, AgentTicketHistory::class, AgentIntakeRecords::class, AgentTicketCatalog::class, AgentPublicDiscovery::class, AgentCalendarTools::class, AgentKnowledgeArticles::class, AgentStoragePurchases::class,
     AgentDocumentationRecords::class, AgentTaskTemplates::class, AgentTaskScheduleCommands::class, AgentSignalRecords::class, AgentClientTimeUsage::class,
     AgentMarketingRecords::class, AgentRelationshipRecords::class,
     AgentQuickTimebankTools::class, AgentContacts::class, AgentTicketTimeTools::class, AgentTicketCosts::class, AgentTaskClassification::class,
-    AgentTicketTimeMaintenance::class] as $group) {
+    AgentTicketTimeMaintenance::class, AgentTicketPlannedLineTools::class] as $group) {
     $declarations = $group::nativeOperations();
     if (array_intersect_key($routes, $declarations)) {
         throw new LogicException('Duplicate tool mapping in '.$group);

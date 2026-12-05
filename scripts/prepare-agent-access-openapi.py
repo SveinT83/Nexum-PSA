@@ -1,4 +1,4 @@
-"""Prepare the seven native MCP operations alongside the installed PSA contract."""
+"""Prepare the reviewed native MCP operations alongside the installed PSA contract."""
 
 import argparse
 from copy import deepcopy
@@ -13,6 +13,7 @@ ROUTES = {
     "catalogue": "get",
     "packages": "get",
     "requests": "post",
+    "organization-requests": "post",
     "requests/{id}": "get",
     "requests/{id}/{action}": "post",
     "tools/{tool}": "post",
@@ -20,7 +21,7 @@ ROUTES = {
 SCHEMAS = {
     "AgentAccessCatalogue", "AgentAccessPackageTool", "AgentAccessPackages",
     "AgentAccessReadiness", "AgentAccessRequestInput", "AgentAccessRequestRecord",
-    "AgentAccessTool", "AgentAccessToolCall",
+    "AgentAccessTool", "AgentAccessToolCall", "AgentAccessOrganizationRequestInput",
 }
 
 

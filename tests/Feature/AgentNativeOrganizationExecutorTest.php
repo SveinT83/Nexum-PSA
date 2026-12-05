@@ -234,6 +234,14 @@ final class AgentNativeOrganizationExecutorTest extends TestCase
         $this->assertSame(1, DB::table('ticket_queues')->where('slug', 'direct-org-queue')->count());
         $stored = DB::table('mcp_organization_operation_receipts')->where('id', $saved['receipt_id'])->value('result');
         $this->assertStringNotContainsString('fixture-secret-phrase', $stored);
+        $oldReceipt = json_decode($stored, true, flags: JSON_THROW_ON_ERROR);
+        $oldReceipt['body']['data']['internal_history'] = 'fixture-internal-only';
+        $oldReceipt['body']['data']['name'] = ['previous_field' => 'fixture-internal-only'];
+        DB::table('mcp_organization_operation_receipts')->where('id', $saved['receipt_id'])
+            ->update(['result' => json_encode($oldReceipt, JSON_THROW_ON_ERROR)]);
+        $this->invokeTool($headers, $args + ['receipt_only' => true], $tool)->assertOk()
+            ->assertJsonPath('receipt_id', $saved['receipt_id'])->assertJsonPath('body.data.name', null)
+            ->assertJsonMissingPath('body.data.internal_history')->assertDontSee('fixture-internal-only');
         $changed = $args;
         $changed['body']['name'] = 'Different input';
         $this->invokeTool($headers, $changed, $tool)->assertConflict();

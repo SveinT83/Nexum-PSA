@@ -55,7 +55,8 @@ final class AgentBusinessCommands
             + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands() + AgentRiskTools::commands() + AgentEconomyOrders::commands() + AgentManualAssets::commands()
             + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands() + AgentDocumentationRecords::commands()
             + AgentTaskScheduleCommands::definitions() + AgentContacts::commands() + AgentTicketTimeTools::commands() + AgentCommercialCommunication::commands()
-            + AgentTicketCosts::commands() + AgentTaskClassification::commands() + AgentSalesQuoteDraftTools::commands();
+            + AgentTicketCosts::commands() + AgentTaskClassification::commands() + AgentSalesQuoteDraftTools::commands()
+            + AgentSalesQuoteConversionPlans::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -68,6 +69,10 @@ final class AgentBusinessCommands
             if ($command['pack'] === AgentTicketTimeTools::PACKAGE) {
                 $result[$name.'_receipt']['fields']['scope_id'] = 'id';
                 $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id.';
+            }
+            if ($command['pack'] === AgentSalesQuoteConversionPlans::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the plan ID as scope_id.';
             }
         }
 
@@ -97,6 +102,7 @@ final class AgentBusinessCommands
         $ticketCost = isset(AgentTicketCosts::commands()[$operation]);
         $taskClassification = $operation === AgentTaskClassification::WRITE;
         $quoteTemplate = $operation === AgentSalesQuoteDraftTools::APPLY;
+        $quoteConversion = $operation === AgentSalesQuoteConversionPlans::WRITE;
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
         if ($reading) {
@@ -155,6 +161,10 @@ final class AgentBusinessCommands
                 AgentSalesQuoteDraftTools::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
                 AgentSalesQuoteDraftTools::version($client, (int) $receipt->scope_object_id);
             }
+            if ($quoteConversion) {
+                AgentSalesQuoteConversionPlans::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteConversionPlans::plan($client, (int) $receipt->scope_object_id);
+            }
 
             return $result;
         }
@@ -162,7 +172,7 @@ final class AgentBusinessCommands
         ksort($args);
         $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
         if ($receipt) {
-            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate)
+            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate || $quoteConversion)
                 && (int) $receipt->client_id !== $client, 404);
             abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
 
@@ -218,6 +228,10 @@ final class AgentBusinessCommands
                 AgentSalesQuoteDraftTools::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
                 AgentSalesQuoteDraftTools::version($client, (int) $receipt->scope_object_id);
             }
+            if ($quoteConversion) {
+                AgentSalesQuoteConversionPlans::authorize($name, $principal, $client, (int) $receipt->scope_object_id);
+                AgentSalesQuoteConversionPlans::plan($client, (int) $receipt->scope_object_id);
+            }
 
             return $result;
         }
@@ -231,6 +245,8 @@ final class AgentBusinessCommands
             $object = AgentTaskClassification::execute($args, $request);
         } elseif ($quoteTemplate) {
             $object = AgentSalesQuoteDraftTools::apply($args, $request, $principal);
+        } elseif ($quoteConversion) {
+            $object = AgentSalesQuoteConversionPlans::execute($args, $request, $principal);
         } elseif ($risk) {
             $object = AgentRiskTools::execute($name, $args, $request);
         } elseif ($calendar) {
@@ -345,6 +361,9 @@ final class AgentBusinessCommands
         if ($ticketCost) {
             $result['data'] = $costState;
         }
+        if ($quoteConversion) {
+            $result['data'] = AgentSalesQuoteConversionPlans::result($object);
+        }
         if ($asset) {
             $result['data'] = AgentManualAssets::fields($object);
         }
@@ -358,6 +377,7 @@ final class AgentBusinessCommands
             $result['data'] = AgentTaskScheduleCommands::result($operation, $object, $request);
         }
         $scope = match (true) {
+            $quoteConversion => $args['plan_id'],
             $quoteTemplate => $args['version_id'],
             $contact => $args['contact_id'] ?? null,
             default => $args['ticket_id'] ?? $args['task_id'] ?? $args['opportunity_id'] ?? $args['site_id'] ?? $args['asset_id']

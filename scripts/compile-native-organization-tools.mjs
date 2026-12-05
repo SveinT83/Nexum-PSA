@@ -68,8 +68,17 @@ function object() { return { type: "object", properties: {}, required: [], addit
 // Persist only published result fields. An explicitly typed dictionary can carry native lookup keys.
 function responseShape(raw, depth = 0, workflowTree = false) {
   if (depth > 48) throw new Error("Recursive result needs an explicit projection");
+  if (raw === true) return true;
+  if (!raw) return { fields: {} };
   if (workflowTree && raw?.$ref === workflowGroupRef) return true;
+  if (raw.$ref === "#/components/schemas/RuleJsonValue") {
+    nativeJsonValue(raw.$ref);
+    return true;
+  }
   const v = dereference(raw) ?? {};
+  if (v.anyOf || v.oneOf) {
+    return { variants: (v.anyOf ?? v.oneOf).map(part => responseShape(part, depth + 1, workflowTree)) };
+  }
   if (v.allOf) {
     const shapes = v.allOf.map((part) => responseShape(part, depth + 1, workflowTree));
     return { fields: Object.assign({}, ...shapes.map((s) => s.fields ?? {})) };
@@ -82,7 +91,7 @@ function responseShape(raw, depth = 0, workflowTree = false) {
     if (v.additionalProperties) shape.values = v.additionalProperties === true ? true : responseShape(v.additionalProperties, depth + 1, workflowTree);
     return shape;
   }
-  return true;
+  return { scalar: true };
 }
 const compiled = {};
 for (const route of routes) {

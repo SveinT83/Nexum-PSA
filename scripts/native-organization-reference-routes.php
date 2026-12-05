@@ -74,7 +74,15 @@ return static function (iterable $registered): array {
             'properties' => ['data' => $list ? ['type' => 'array', 'items' => $record] : $record]];
         $result = [];
         if ($list) {
-            $response['properties'] += ['meta' => ['$ref' => '#/components/schemas/ParityPageMeta'],
+            // Laravel paginated resources expose each navigation link, including its active state.
+            $pageLink = ['type' => 'object', 'properties' => ['url' => $nullableString, 'label' => $string,
+                'page' => $integer + ['nullable' => true], 'active' => ['type' => 'boolean']]];
+            $pageMeta = ['type' => 'object', 'properties' => [
+                'current_page' => $integer, 'last_page' => $integer, 'per_page' => $integer, 'total' => $integer,
+                'from' => $integer + ['nullable' => true], 'to' => $integer + ['nullable' => true],
+                'path' => $string, 'links' => ['type' => 'array', 'items' => $pageLink],
+            ]];
+            $response['properties'] += ['meta' => $pageMeta,
                 'links' => ['$ref' => '#/components/schemas/ParityPageLinks']];
             $response['required'] = ['data', 'meta', 'links'];
             $result['parameters'] = [['name' => 'page', 'in' => 'query', 'required' => false, 'schema' => $integer + ['minimum' => 1]]];

@@ -74530,6 +74530,16 @@
                 "operationId": "agentAccessCatalogue",
                 "parameters": [
                     {
+                        "name": "X-Nexum-Native-Bearer",
+                        "in": "header",
+                        "description": "Adapter-managed native bearer for tools requiring native API authorization.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "writeOnly": true
+                        }
+                    },
+                    {
                         "name": "X-Nexum-Principal",
                         "in": "header",
                         "required": true,
@@ -75024,6 +75034,16 @@
                 "summary": "Execute one named operation from the current catalogue using its declared arguments",
                 "operationId": "agentAccessExecute",
                 "parameters": [
+                    {
+                        "name": "X-Nexum-Native-Bearer",
+                        "in": "header",
+                        "description": "Required when the selected tool declares nativeAuthorization.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "writeOnly": true
+                        }
+                    },
                     {
                         "name": "X-Nexum-Principal",
                         "in": "header",
@@ -108166,20 +108186,43 @@
                         "name": "domain",
                         "in": "query",
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 100
                         }
                     },
                     {
                         "name": "q",
                         "in": "query",
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "nullable": true,
+                            "maxLength": 255
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Report list"
+                        "description": "Report definitions visible to the current caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/ReportMetadata"
+                                            }
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -108202,13 +108245,30 @@
                         "in": "path",
                         "required": true,
                         "schema": {
-                            "type": "string"
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.-]+$"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "Report metadata"
+                        "description": "One report definition visible to the current caller",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ReportMetadata"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
+                                }
+                            }
+                        }
                     },
                     "404": {
                         "description": "Report not found"
@@ -193540,6 +193600,10 @@
                             "organization"
                         ]
                     },
+                    "nativeAuthorization": {
+                        "description": "Requires a separately scoped native Nexum bearer for this same identity.",
+                        "type": "boolean"
+                    },
                     "inputSchema": {
                         "description": "JSON Schema for the named tool",
                         "type": "object"
@@ -193593,7 +193657,9 @@
                         "type": "string"
                     },
                     "permission": {
-                        "type": "string"
+                        "description": "Route-level permission, when configured. Native Report discovery checks per-report visibility.",
+                        "type": "string",
+                        "nullable": true
                     },
                     "additional_permissions": {
                         "type": "array",
@@ -217098,6 +217164,113 @@
                     }
                 },
                 "type": "object"
+            },
+            "ReportApiEndpointMetadata": {
+                "required": [
+                    "method",
+                    "uri_template",
+                    "abilities",
+                    "permissions"
+                ],
+                "properties": {
+                    "method": {
+                        "type": "string"
+                    },
+                    "uri_template": {
+                        "type": "string"
+                    },
+                    "abilities": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "parameters": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "runtime": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "ReportMetadata": {
+                "required": [
+                    "key",
+                    "api_endpoints",
+                    "title",
+                    "description",
+                    "domain",
+                    "permission",
+                    "icon",
+                    "tags",
+                    "ui_route_name",
+                    "ui_url",
+                    "links"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "api_endpoints": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReportApiEndpointMetadata"
+                        }
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "domain": {
+                        "type": "string"
+                    },
+                    "permission": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "ui_route_name": {
+                        "type": "string"
+                    },
+                    "ui_url": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "links": {
+                        "required": [
+                            "self"
+                        ],
+                        "properties": {
+                            "self": {
+                                "type": "string"
+                            }
+                        },
+                        "type": "object",
+                        "additionalProperties": false
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
             },
             "WorklogTimeEntry": {
                 "required": [

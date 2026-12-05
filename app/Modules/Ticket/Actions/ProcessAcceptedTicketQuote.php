@@ -89,6 +89,14 @@ class ProcessAcceptedTicketQuote
         return $summary;
     }
 
+    public function reconcileManualLine(SalesQuoteVersion $version, TicketPlannedLine $line, int $quoteLineId, TicketCostEntry|PurchaseOrderLine $record, User $actor): void
+    {
+        abort_unless($version->status === 'accepted' && (int) $line->approved_quote_version_id === (int) $version->id
+            && (int) $record->ticket_id === (int) $line->ticket_id, 409);
+        $this->markLineAutomationState($line, $version, 'completed', $record);
+        $this->markConversionPlanCompleted($version, $quoteLineId, $record, $actor, 'Processed by an employee for the reviewed Ticket line.');
+    }
+
     private function processLine(Ticket $ticket, TicketPlannedLine $line, User $actor): Model
     {
         if (! $line->storage_item_id) {
@@ -161,9 +169,11 @@ class ProcessAcceptedTicketQuote
         ?int $quoteLineId,
         Model $record,
         User $actor,
+        string $note = 'Processed automatically after the customer accepted the Ticket quote.',
     ): void {
         $plan = $this->conversionPlan($version, $quoteLineId);
-        if (! $plan) {
+        if (! $plan || ($plan->status === 'completed' && $plan->created_record_type === $record->getMorphClass()
+            && (int) $plan->created_record_id === (int) $record->getKey())) {
             return;
         }
 
@@ -172,7 +182,7 @@ class ProcessAcceptedTicketQuote
             'created_record_type' => $record->getMorphClass(),
             'created_record_id' => $record->getKey(),
             'target_reference' => $this->recordReference($record),
-            'operator_note' => 'Processed automatically after the customer accepted the Ticket quote.',
+            'operator_note' => $note,
             'processed_at' => now(),
             'processed_by' => $actor->id,
         ])->save();
