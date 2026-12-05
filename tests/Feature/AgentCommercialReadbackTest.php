@@ -11,6 +11,7 @@ use App\Modules\Commercial\Models\Contracts\Contracts;
 use App\Modules\Commercial\Models\Economy\Units;
 use App\Modules\Commercial\Models\Services\Services;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
@@ -19,6 +20,19 @@ use Tests\TestCase;
 final class AgentCommercialReadbackTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_readiness_requires_the_delivery_customer_migration(): void
+    {
+        config(['agent-access.organization_id' => (string) Str::uuid(), 'agent-access.environment' => 'test']);
+        $migration = require database_path('migrations/2026_12_05_100000_bind_commercial_delivery_attempts_to_client.php');
+        $migration->down();
+        try {
+            $this->getJson('/api/v1/agent-access/readiness')->assertServiceUnavailable()->assertJsonPath('ready', false);
+        } finally {
+            $migration->up();
+        }
+        $this->getJson('/api/v1/agent-access/readiness')->assertOk()->assertJsonPath('ready', true);
+    }
 
     public function test_contract_reads_use_native_permission_and_exact_customer_and_object_grants(): void
     {
@@ -84,7 +98,7 @@ final class AgentCommercialReadbackTest extends TestCase
             'X-Nexum-Expected-User' => (string) $actor->id, 'X-Correlation-ID' => (string) Str::uuid()];
         $call = fn (string $tool, array $args) => $this->postJson('/api/v1/agent-access/tools/'.$tool, ['arguments' => $args], $headers);
 
-        $owner = User::factory()->create();
+        $owner = User::factory()->create(['status' => User::STATUS_ACTIVE]);
         $client = Client::factory()->create();
         $other = Client::factory()->create();
         $unit = Units::query()->create(['name' => 'MCP hour', 'short' => 'mh']);
@@ -102,8 +116,9 @@ final class AgentCommercialReadbackTest extends TestCase
             'included_minutes_snapshot' => 600, 'used_before_minutes_snapshot' => 0, 'overused_minutes' => 0]);
         $deliveryFields = ['contract_id' => $draft->id, 'kind' => 'contract', 'state' => 'smtp_accepted', 'revision' => str_repeat('a', 64),
             'preview_hash' => str_repeat('b', 64), 'expires_at' => now()->addHour(), 'payload' => ['html' => 'private delivery payload']];
-        $delivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'actor_id' => $actor->id]);
-        $otherDelivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'actor_id' => $owner->id]);
+        $delivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'client_id' => $client->id, 'actor_id' => $actor->id]);
+        $otherDelivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'client_id' => $client->id, 'actor_id' => $owner->id]);
+        $legacyDelivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'actor_id' => $owner->id]);
         foreach (['nexum.timebank.balance' => 0, 'nexum.timebank.consumption' => $consumption->id, 'nexum.contracts.delivery' => $draft->id,
             'nexum.contracts.item_defaults' => $draft->id] as $tool => $object) {
             DB::table('mcp_tool_grants')->insert(['principal_id' => $principal, 'client_id' => $client->id, 'object_id' => $object, 'tool' => $tool]);
@@ -123,5 +138,34 @@ final class AgentCommercialReadbackTest extends TestCase
         $this->assertFalse($draft->items()->exists());
         $call('nexum.contracts.delivery', $contract + ['delivery_id' => $delivery->id])->assertForbidden();
         $call('nexum.contracts.delivery', $contract + ['delivery_id' => $otherDelivery->id])->assertForbidden();
+
+        $employee = (string) Str::uuid();
+        $owner->givePermissionTo('commercial.contract_manage');
+        $employeeToken = $owner->createToken('fixture employee delivery readback', ['nexum.mcp.use'], now()->addHour());
+        DB::table('mcp_principals')->insert(['id' => $employee, 'user_id' => $owner->id, 'kind' => 'employee', 'environment' => 'test',
+            'organization_id' => $organization, 'personal_access_token_id' => $employeeToken->accessToken->id, 'expires_at' => now()->addHour()]);
+        $employeeHeaders = ['Authorization' => 'Bearer '.$employeeToken->plainTextToken, 'X-Nexum-Principal' => $employee,
+            'X-Nexum-Expected-Kind' => 'employee', 'X-Nexum-Expected-User' => (string) $owner->id, 'X-Correlation-ID' => (string) Str::uuid()];
+        $readDelivery = function (array $arguments) use ($employeeHeaders) {
+            Auth::forgetGuards();
+
+            return $this->postJson('/api/v1/agent-access/tools/nexum.contracts.delivery', ['arguments' => $arguments], $employeeHeaders);
+        };
+        DB::table('mcp_tool_grants')->insert(['principal_id' => $employee, 'client_id' => $client->id,
+            'object_id' => $draft->id, 'tool' => 'nexum.contracts.delivery']);
+        $readDelivery($contract + ['delivery_id' => $otherDelivery->id])->assertOk()->assertJsonPath('delivery.provider_submission_confirmed', true)
+            ->assertJsonPath('delivery.inbox_delivery_confirmed', false)->assertDontSee('private delivery payload');
+        $readDelivery($contract + ['delivery_id' => $delivery->id])->assertNotFound();
+        $readDelivery($contract + ['delivery_id' => $legacyDelivery->id])->assertNotFound();
+
+        $draft->forceFill(['client_id' => $other->id])->save();
+        DB::table('mcp_tool_grants')->insert(['principal_id' => $employee, 'client_id' => $other->id,
+            'object_id' => $draft->id, 'tool' => 'nexum.contracts.delivery']);
+        $transferred = ['client_id' => $other->id, 'contract_id' => $draft->id];
+        $readDelivery($contract + ['delivery_id' => $otherDelivery->id])->assertNotFound();
+        $readDelivery($transferred + ['delivery_id' => $otherDelivery->id])->assertNotFound();
+        $readDelivery($transferred + ['delivery_id' => $legacyDelivery->id])->assertNotFound();
+        $newDelivery = CommercialDeliveryAttempt::query()->create($deliveryFields + ['id' => (string) Str::uuid(), 'client_id' => $other->id, 'actor_id' => $owner->id]);
+        $readDelivery($transferred + ['delivery_id' => $newDelivery->id])->assertOk()->assertJsonPath('delivery.id', $newDelivery->id);
     }
 }
