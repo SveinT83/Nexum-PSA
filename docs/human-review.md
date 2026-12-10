@@ -1,5 +1,9 @@
 # Human Review Register
 
+## HR-2026-12-10-MCP-CONNECTIONS — Personal Nexum API connections
+
+Pending human review in Dev. Open API Management as an active technician with `integration.api_manage` and select Nexum MCP-tilkoblinger. Register your own test Sanctum credential, rename it by registering the same key again and remove the connection. Verify that an expired, revoked or other user's key is denied, the key is absent from subsequent responses, and a second administrator cannot view or remove the connection. Use synthetic credentials. The additive migration creates `mcp_admin_connections`; removing a saved connection retains the original Sanctum token. The separate protected machine-account and issuance workflow is tracked in [#417](https://github.com/SveinT83/Nexum-PSA/issues/417) and [#438](https://github.com/SveinT83/Nexum-PSA/issues/438). This change alone is not a production release of that workflow.
+
 ## HR-2026-12-05-PSA-COMPOSER-MAINTENANCE — Compatible dependency refresh
 
 **Status:** Pending human verification. This separate Dev candidate follows the security release in #424. The package constraints, supported PHP floor and personal authentication model remain unchanged. The release owner tracks operator acceptance here before promotion.
