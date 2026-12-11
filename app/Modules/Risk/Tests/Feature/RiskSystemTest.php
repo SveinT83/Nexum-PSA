@@ -13,6 +13,7 @@ use App\Modules\WorkContext\Support\WorkContextType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -133,8 +134,11 @@ class RiskSystemTest extends TestCase
     }
 
     #[Test]
-    public function authenticated_api_user_can_manage_risk_assessments_and_items(): void
+    #[TestWith([0], 'same second')]
+    #[TestWith([1], 'different seconds')]
+    public function authenticated_api_user_can_manage_risk_assessments_and_items(int $secondsBetweenAssessments): void
     {
+        $this->freezeSecond();
         Sanctum::actingAs($this->superuser, ['risk.read', 'risk.create', 'risk.update']);
 
         $assessmentResponse = $this->postJson(route('api.v1.risk.assessments.store'), [
@@ -151,6 +155,7 @@ class RiskSystemTest extends TestCase
 
         $assessmentId = $assessmentResponse->json('data.id');
 
+        $this->travel($secondsBetweenAssessments)->seconds();
         $client = Client::factory()->create(['name' => 'Risk API Client']);
         $clientAssessmentResponse = $this->postJson(route('api.v1.risk.assessments.store'), [
             'title' => 'API Client Assessment',
@@ -183,9 +188,13 @@ class RiskSystemTest extends TestCase
 
         $itemId = $itemResponse->json('data.id');
 
-        $this->getJson(route('api.v1.risk.assessments.index', ['q' => 'API']))
+        $matchingAssessments = $this->getJson(route('api.v1.risk.assessments.index', ['q' => 'API']))
             ->assertOk()
-            ->assertJsonPath('data.0.id', $assessmentId);
+            ->json('data');
+        $this->assertEqualsCanonicalizing(
+            [$assessmentId, $clientAssessmentResponse->json('data.id')],
+            array_column($matchingAssessments, 'id'),
+        );
 
         $this->patchJson(route('api.v1.risk.items.update', $itemId), [
             'title' => 'API Risk Item Updated', 'likelihood' => 5, 'impact' => 5,
