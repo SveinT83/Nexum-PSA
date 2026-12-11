@@ -12,6 +12,9 @@ ROUTES = {
     "readiness": "get",
     "catalogue": "get",
     "packages": "get",
+    "bootstrap-orders": "post",
+    "bootstrap-orders/{id}": "get",
+    "bootstrap-orders/{id}/{decision}": "post",
     "requests": "post",
     "organization-requests": "post",
     "requests/{id}": "get",
@@ -19,6 +22,7 @@ ROUTES = {
     "tools/{tool}": "post",
 }
 SCHEMAS = {
+    "AgentAccessBootstrapInput", "AgentAccessBootstrapReceipt",
     "AgentAccessCatalogue", "AgentAccessPackageTool", "AgentAccessPackages",
     "AgentAccessReadiness", "AgentAccessRequestInput", "AgentAccessRequestRecord",
     "AgentAccessTool", "AgentAccessToolCall", "AgentAccessOrganizationRequestInput",

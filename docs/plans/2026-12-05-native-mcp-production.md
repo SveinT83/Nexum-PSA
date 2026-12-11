@@ -1,5 +1,13 @@
 # Native Agent Access release on VM169
 
+## Public production target checked on 11 December 2026
+
+Public DNS for `portal.tronderdata.no` resolved to `159.69.247.119`. The Plesk hosting record on that machine identifies `/mnt/HC_Volume_107811493/vhosts/portal.tronderdata.no/app/public` as the document root. Its parent `app` is a directory. The VM169 switch procedure below records the 5 December release and applies to that installation only.
+
+Read-only Laravel checks on both Plesk and VM169 found the production organization and environment configured, zero active agent or provisioner bindings in that scope, and no operator connection route or bootstrap order table. The public HTTPS MCP resource returned 401 anonymously and its OAuth metadata returned 200. No production release or identity issuance took place during this check.
+
+For the next release, verify public DNS, the Plesk hosting record and the backend actually serving the direct MCP resource again. Prepare and verify the code and database backups on the installation receiving the change. Rehearse recovery against an isolated copy, preserve encrypted connections and their existing encryption key, and check the release manifest against the deployed files. Use that target's verified backup for rollback. A successful switch or restore on VM169 alone does not establish rollback for the Plesk document root.
+
 The current production installation is `portal.tronderdata.no`. On 5 December 2026 the active release was `20261202-new-ticket-bd420741`. A read through the pinned VM169 operator connection found exactly one internal default WorkContext with no customer, ID 1. The native MCP organization UUID is a newly reserved installation namespace in the [binding script](../../scripts/stage-agent-access-binding.py). The database stores it on individually issued MCP principals. Existing customer IDs and external platform identifiers have separate meanings. The environment is `production`.
 
 ## Prepare an inactive release

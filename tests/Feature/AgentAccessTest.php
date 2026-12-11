@@ -259,8 +259,14 @@ final class AgentAccessTest extends TestCase
         $invoke($executor, 'apply', $deactivationRef)->assertConflict();
         $invoke($approver, 'approve', $deactivationRef)->assertOk();
         $read($chosen->id)->assertOk();
+        $boundId = DB::table('mcp_principals')->where('id', $target['X-Nexum-Principal'])->value('personal_access_token_id');
+        $requesterTokenId = DB::table('mcp_principals')->where('id', $requester['X-Nexum-Principal'])->value('personal_access_token_id');
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $boundId]);
+        DB::table('personal_access_tokens')->where('id', $boundId)->update(['abilities' => json_encode(['ticket.view'], JSON_THROW_ON_ERROR)]);
         $invoke($executor, 'apply', $deactivationRef)->assertOk()->assertJsonPath('status', 'applied');
-        $read($chosen->id)->assertForbidden();
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $boundId]);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $requesterTokenId]);
+        $read($chosen->id)->assertUnauthorized();
         $invoke($executor, 'apply', $deactivationRef)->assertOk();
         $invoke($requester, 'request_deactivation', $deactivate)->assertOk()->assertJsonPath('status', 'applied');
         $this->getJson('/api/v1/agent-access/readiness')->assertOk()->assertJsonPath('ready', true);

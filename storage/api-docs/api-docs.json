@@ -75035,6 +75035,268 @@
                 ]
             }
         },
+        "/api/v1/agent-access/bootstrap-orders": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Record a department-scoped request for a new agent identity",
+                "operationId": "agentBootstrapOrder",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AgentAccessBootstrapInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessBootstrapReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/bootstrap-orders/{id}": {
+            "get": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Read the identity order and its independent decision",
+                "operationId": "agentBootstrapOrderStatus",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessBootstrapReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
+        "/api/v1/agent-access/bootstrap-orders/{id}/{decision}": {
+            "post": {
+                "tags": [
+                    "Agent Access"
+                ],
+                "summary": "Record an independent approval or rejection without issuing credentials",
+                "operationId": "agentBootstrapDecision",
+                "parameters": [
+                    {
+                        "name": "X-Nexum-Principal",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-User",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-Nexum-Expected-Kind",
+                        "in": "header",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "decision",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "approve",
+                                "reject"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Completed",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgentAccessBootstrapReceipt"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Bearer authentication required"
+                    },
+                    "403": {
+                        "description": "Identity, native right or grant denied"
+                    },
+                    "404": {
+                        "description": "Target unavailable"
+                    },
+                    "409": {
+                        "description": "Revision, request or key conflict"
+                    },
+                    "422": {
+                        "description": "Invalid input"
+                    },
+                    "429": {
+                        "description": "Rate limited"
+                    },
+                    "503": {
+                        "description": "Binding or dependency unavailable"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ]
+            }
+        },
         "/api/v1/agent-access/tools/{tool}": {
             "post": {
                 "tags": [
@@ -193881,6 +194143,90 @@
                 },
                 "type": "object",
                 "additionalProperties": false
+            },
+            "AgentAccessBootstrapInput": {
+                "required": [
+                    "request_id",
+                    "agent_id",
+                    "display_name",
+                    "task_reference"
+                ],
+                "properties": {
+                    "request_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "agent_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "nullable": true
+                    },
+                    "task_reference": {
+                        "type": "string",
+                        "maxLength": 96
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "AgentAccessBootstrapReceipt": {
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "agent_id": {
+                        "type": "string"
+                    },
+                    "display_name": {
+                        "type": "string"
+                    },
+                    "department": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "task_reference": {
+                        "type": "string"
+                    },
+                    "requester_id": {
+                        "type": "string"
+                    },
+                    "approver_id": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "installation_id": {
+                        "type": "string"
+                    },
+                    "organization_id": {
+                        "type": "string"
+                    },
+                    "environment": {
+                        "type": "string"
+                    },
+                    "decision": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "decided_at": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "expires_at": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
             },
             "AiCostEvidence": {
                 "required": [

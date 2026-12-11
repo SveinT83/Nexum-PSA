@@ -66,6 +66,29 @@ use OpenApi\Attributes as OA;
     new OA\Property(property: 'arguments', type: 'object', description: 'Must pass the exact named inputSchema in the effective catalogue.'),
     new OA\Property(property: 'task_reference', type: 'string', pattern: '^[A-Za-z0-9_.-]{1,96}$', description: 'Optional correlation metadata supplied by the runner'),
 ], additionalProperties: false)]
+#[OA\Schema(schema: 'AgentAccessBootstrapInput', type: 'object', additionalProperties: false, required: ['request_id', 'agent_id', 'display_name', 'task_reference'], properties: [
+    new OA\Property(property: 'request_id', type: 'string', format: 'uuid'),
+    new OA\Property(property: 'agent_id', type: 'string', format: 'uuid'),
+    new OA\Property(property: 'display_name', type: 'string', maxLength: 120),
+    new OA\Property(property: 'email', type: 'string', format: 'email', nullable: true),
+    new OA\Property(property: 'task_reference', type: 'string', maxLength: 96),
+])]
+#[OA\Schema(schema: 'AgentAccessBootstrapReceipt', type: 'object', properties: [
+    new OA\Property(property: 'id', type: 'string'),
+    new OA\Property(property: 'agent_id', type: 'string'),
+    new OA\Property(property: 'display_name', type: 'string'),
+    new OA\Property(property: 'department', type: 'string'),
+    new OA\Property(property: 'email', type: 'string', nullable: true),
+    new OA\Property(property: 'task_reference', type: 'string'),
+    new OA\Property(property: 'requester_id', type: 'string'),
+    new OA\Property(property: 'approver_id', type: 'string', nullable: true),
+    new OA\Property(property: 'installation_id', type: 'string'),
+    new OA\Property(property: 'organization_id', type: 'string'),
+    new OA\Property(property: 'environment', type: 'string'),
+    new OA\Property(property: 'decision', type: 'string', nullable: true),
+    new OA\Property(property: 'decided_at', type: 'string', nullable: true),
+    new OA\Property(property: 'expires_at', type: 'string'),
+])]
 final class AgentAccessOpenApi
 {
     #[OA\Get(
@@ -211,6 +234,73 @@ final class AgentAccessOpenApi
         ],
     )]
     public function transition(): void {}
+
+    #[OA\Post(
+        path: '/api/v1/agent-access/bootstrap-orders', operationId: 'agentBootstrapOrder', summary: 'Record a department-scoped request for a new agent identity',
+        security: [['bearerAuth' => []]], tags: ['Agent Access'],
+        parameters: [
+            new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
+        ],
+        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessBootstrapInput')),
+        responses: [
+            new OA\Response(response: 200, description: 'Completed', content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessBootstrapReceipt')),
+            new OA\Response(response: 401, description: 'Bearer authentication required'),
+            new OA\Response(response: 403, description: 'Identity, native right or grant denied'),
+            new OA\Response(response: 404, description: 'Target unavailable'),
+            new OA\Response(response: 409, description: 'Revision, request or key conflict'),
+            new OA\Response(response: 422, description: 'Invalid input'),
+            new OA\Response(response: 429, description: 'Rate limited'),
+            new OA\Response(response: 503, description: 'Binding or dependency unavailable'),
+        ],
+    )]
+    public function bootstrapOrder(): void {}
+
+    #[OA\Get(
+        path: '/api/v1/agent-access/bootstrap-orders/{id}', operationId: 'agentBootstrapOrderStatus', summary: 'Read the identity order and its independent decision',
+        security: [['bearerAuth' => []]], tags: ['Agent Access'],
+        parameters: [
+            new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'Completed', content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessBootstrapReceipt')),
+            new OA\Response(response: 401, description: 'Bearer authentication required'),
+            new OA\Response(response: 403, description: 'Identity, native right or grant denied'),
+            new OA\Response(response: 404, description: 'Target unavailable'),
+            new OA\Response(response: 409, description: 'Revision, request or key conflict'),
+            new OA\Response(response: 422, description: 'Invalid input'),
+            new OA\Response(response: 429, description: 'Rate limited'),
+            new OA\Response(response: 503, description: 'Binding or dependency unavailable'),
+        ],
+    )]
+    public function bootstrapOrderStatus(): void {}
+
+    #[OA\Post(
+        path: '/api/v1/agent-access/bootstrap-orders/{id}/{decision}', operationId: 'agentBootstrapDecision', summary: 'Record an independent approval or rejection without issuing credentials',
+        security: [['bearerAuth' => []]], tags: ['Agent Access'],
+        parameters: [
+            new OA\Parameter(name: 'X-Nexum-Principal', in: 'header', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'X-Nexum-Expected-User', in: 'header', required: true, schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'X-Nexum-Expected-Kind', in: 'header', required: true, schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'id', in: 'path', required: true, schema: new OA\Schema(type: 'string', format: 'uuid')),
+            new OA\Parameter(name: 'decision', in: 'path', required: true, schema: new OA\Schema(type: 'string', enum: ['approve', 'reject'])),
+        ],
+        responses: [
+            new OA\Response(response: 200, description: 'Completed', content: new OA\JsonContent(ref: '#/components/schemas/AgentAccessBootstrapReceipt')),
+            new OA\Response(response: 401, description: 'Bearer authentication required'),
+            new OA\Response(response: 403, description: 'Identity, native right or grant denied'),
+            new OA\Response(response: 404, description: 'Target unavailable'),
+            new OA\Response(response: 409, description: 'Revision, request or key conflict'),
+            new OA\Response(response: 422, description: 'Invalid input'),
+            new OA\Response(response: 429, description: 'Rate limited'),
+            new OA\Response(response: 503, description: 'Binding or dependency unavailable'),
+        ],
+    )]
+    public function bootstrapDecision(): void {}
 
     #[OA\Post(
         path: '/api/v1/agent-access/tools/{tool}', operationId: 'agentAccessExecute', summary: 'Execute one named operation from the current catalogue using its declared arguments',
