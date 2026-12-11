@@ -66,6 +66,7 @@ The first activation automatically rolled back after a serialized route cache fa
 
 Draft Dev review candidate in [PSA #418](https://github.com/SveinT83/Nexum-PSA/pull/418) and [adapter #4](https://github.com/SveinT83/Nexum-PSA-MPC/pull/4). Isolated tests used synthetic identities and customers. The [feature record](feature-slices/2026-12-01-agentkontoret-access.md) describes the native contract and the [operations runbook](https://github.com/SveinT83/Nexum-PSA-MPC/blob/feat/agentkontoret-direct/docs/AGENTKONTORET.md) covers the adapter.
 
+- [ ] Using a synthetic agent with a bound MCP access token, request deactivation, obtain the independent decision and apply as the designated provisioner. Verify the old credential returns HTTP 401, another agent's credential remains valid and replay returns the original applied receipt. Dev feature test passed on 11 December 2026. Production review remains pending.
 - [ ] Integration and UserManagement reconcile the canonical Dev changes and exercise the safeguarded identity and credential lifecycle in #417 on approved test accounts.
 - [ ] A named employee connects from ChatGPT using personal SSO and MFA. Verify a permitted customer read, a denied customer read and the matching PSA actor. Verify existing personal connections after the change.
 - [ ] Following TRN-4 attestation and TRN-3 assignment, run a scoped PaperClip task with the installed runner and a distinct machine identity. Check one native record after retry, task correlation and denial after revocation.
