@@ -35,8 +35,18 @@ class StorageApiContractTest extends TestCase
                 $this->assertNotEmpty($operation['operationId']);
                 $ids[] = $operation['operationId'];
                 $this->assertNotEmpty($operation['security']);
-                $this->assertStringContainsString('Required token abilities:', $operation['description']);
-                foreach ([401, 403, 404, 409, 412, 422, 428, 503] as $status) {
+                $policyAbility = match ($method.' '.$path) {
+                    'get /api/v1/storage/automation-policy' => 'storage.policy.read',
+                    'put /api/v1/storage/automation-policy', 'post /api/v1/storage/automation-policy/preview' => 'storage.policy.update',
+                    default => null,
+                };
+                $this->assertStringContainsString($policyAbility ?? 'Required token abilities:', $operation['description']);
+                $statuses = match (true) {
+                    $policyAbility === null => [401, 403, 404, 409, 412, 422, 428, 503],
+                    $method === 'put' => [200, 401, 403, 409, 412, 422, 428, 503],
+                    default => [200, 401, 403, 422, 503],
+                };
+                foreach ($statuses as $status) {
                     $this->assertArrayHasKey($status, $operation['responses']);
                 }
                 preg_match_all('/\{([^}]+)\}/', $path, $matches);
