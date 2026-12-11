@@ -434,11 +434,14 @@ class CommercialApiParityTest extends TestCase
         $revision = $ctx->json('data.balances.0.revision');
         $payload = ['contract_item_id' => $item->id, 'time_rate_source' => 'contract:'.$rate->id, 'work_date' => today()->toDateString(), 'minutes' => 30, 'note' => 'Synthetic timebank test'];
         $h = ['If-Match' => $revision, 'Idempotency-Key' => 'timebank-consume-001'];
+        $this->postJson($base.'/consumptions', $payload, ['Idempotency-Key' => $h['Idempotency-Key']])->assertStatus(428);
         $response = $this->postJson($base.'/consumptions', $payload, $h)->assertCreated();
-        $this->postJson($base.'/consumptions', $payload, $h)->assertCreated()->assertJsonPath('replayed', true);
+        $this->postJson($base.'/consumptions', $payload, $h)->assertCreated()
+            ->assertJsonPath('replayed', true)->assertJsonPath('operation_id', $response->json('operation_id'));
         $this->postJson($base.'/consumptions', $payload, ['If-Match' => $revision, 'Idempotency-Key' => 'timebank-consume-002'])->assertStatus(409);
         $this->getJson($base.'/consumptions/'.$response->json('data.id'))->assertOk();
         $this->assertDatabaseCount('client_contract_time_consumptions', 1);
+        $this->getJson($base)->assertOk()->assertJsonPath('data.balances.0.remaining_minutes', $ctx->json('data.balances.0.remaining_minutes') - 30);
         $this->actor->syncPermissions(['commercial.timebank.quick-consume']);
         $this->getJson('/api/v1/commercial/operations/'.$response->json('operation_id'))->assertOk()->assertJsonPath('data.result.data.id', $response->json('data.id'));
 
@@ -483,6 +486,15 @@ class CommercialApiParityTest extends TestCase
     public function generated_openapi_covers_all_registered_commercial_methods_and_closed_inputs(): void
     {
         $json = json_decode(file_get_contents(storage_path('api-docs/api-docs.json')), true, 512, JSON_THROW_ON_ERROR);
+        $path = '/api/v1/commercial/clients/{client}/timebank/consumptions';
+        $contract = json_decode(file_get_contents(app_path('Modules/Commercial/Docs/api-contract.json')), true, flags: JSON_THROW_ON_ERROR);
+        $consumption = collect($contract)->firstWhere('operationId', $json['paths'][$path]['post']['operationId']);
+        foreach ([$consumption, $json['paths'][$path]['post']] as $operation) {
+            $headers = collect($operation['parameters'])->where('in', 'header')->keyBy('name');
+            foreach (['If-Match', 'Idempotency-Key'] as $name) {
+                $this->assertTrue($headers[$name]['required']);
+            }
+        }
         $routes = \Illuminate\Support\Facades\Route::getRoutes();
         foreach ($routes as $route) {
             if (! str_starts_with($route->uri(), 'api/v1/commercial/')) {
