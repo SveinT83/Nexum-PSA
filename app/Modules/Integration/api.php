@@ -2,6 +2,7 @@
 
 use App\Modules\Integration\Controllers\Api\V1\AgentAccessController;
 use App\Modules\Integration\Controllers\Api\V1\AgentAccessRequestController;
+use App\Modules\Integration\Controllers\Api\V1\AgentBootstrapOrderController;
 use App\Modules\Integration\Controllers\Api\V1\BookStackSyncController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
@@ -13,6 +14,10 @@ unset($tdpsaLoadingAiTelemetryApiRoutes);
 Route::prefix('agent-access')->name('agent-access.')->middleware('throttle:120,1')->group(function (): void {
     Route::get('catalogue', [AgentAccessController::class, 'catalogue'])->name('catalogue');
     Route::get('packages', [AgentAccessRequestController::class, 'packages'])->name('packages');
+    Route::post('bootstrap-orders', [AgentBootstrapOrderController::class, 'store'])->name('bootstrap-orders.store');
+    Route::get('bootstrap-orders/{id}', [AgentBootstrapOrderController::class, 'show'])->whereUuid('id')->name('bootstrap-orders.show');
+    Route::post('bootstrap-orders/{id}/{decision}', [AgentBootstrapOrderController::class, 'decide'])
+        ->whereUuid('id')->whereIn('decision', ['approve', 'reject'])->name('bootstrap-orders.decide');
     Route::post('requests', [AgentAccessRequestController::class, 'store'])->name('requests.store');
     Route::post('organization-requests', [AgentAccessRequestController::class, 'storeOrganization'])->name('organization-requests.store');
     Route::get('requests/{id}', [AgentAccessRequestController::class, 'show'])->whereUuid('id')->name('requests.show');
