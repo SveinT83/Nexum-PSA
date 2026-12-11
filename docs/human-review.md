@@ -1,5 +1,11 @@
 # Human Review Register
 
+## HR-2026-12-11-PSA-COMPOSER-SECURITY — December advisory fixes
+
+**Status:** Pending independent review. Separate Dev change for the dependencies found during the Agentkontoret release check. Laravel remains on 12.x and PHP 8.2 remains supported. No database migration.
+
+Review the new Laravel MCP 1.x and dev-only Boost 2.x constraints and the lockfile. Both locked Composer audits reported zero advisories. PHP 8.2 production install dry-run passed. The authenticated Commercial MCP workflow passed on PHP 8.2 (57 assertions) and its full parity suite on PHP 8.3 (31 cases, 508 assertions). Verify negotiation for June and November 2025 clients, denied writes with a read-only employee, and the pre-existing personal integration on the deployed candidate. Restore the previous lockfile and matching vendor artifact together if rollback is required.
+
 ## HR-2026-12-05-PSA-COMPOSER-MAINTENANCE — Compatible dependency refresh
 
 **Status:** Pending human verification. This separate Dev candidate follows the security release in #424. The package constraints, supported PHP floor and personal authentication model remain unchanged. The release owner tracks operator acceptance here before promotion.
