@@ -4,6 +4,8 @@
 
 Pending human review in Dev. Open API Management as an active technician with `integration.api_manage` and select Nexum MCP-tilkoblinger. Register your own test Sanctum credential, rename it by registering the same key again and remove the connection. Verify that an expired, revoked or other user's key is denied, the key is absent from subsequent responses, and a second administrator cannot view or remove the connection. Use synthetic credentials. The additive migration creates `mcp_admin_connections`; removing a saved connection retains the original Sanctum token. The separate protected machine-account and issuance workflow is tracked in [#417](https://github.com/SveinT83/Nexum-PSA/issues/417) and [#438](https://github.com/SveinT83/Nexum-PSA/issues/438). This change alone is not a production release of that workflow.
 
+With the operator's active employee-bound MCP key, open the customer-access form. Use a synthetic registered agent in the same department, one test customer and one tool. Submit twice with the same request UUID and verify a single pending receipt, with no effective grant before independent approval and execution. Confirm that another operator's connection, an expired key and an agent from another department are denied. Automated feature coverage passed locally on the Dev host. The personal SSO browser check and production assignment remain pending.
+
 ## HR-2026-12-05-PSA-COMPOSER-MAINTENANCE — Compatible dependency refresh
 
 **Status:** Pending human verification. This separate Dev candidate follows the security release in #424. The package constraints, supported PHP floor and personal authentication model remain unchanged. The release owner tracks operator acceptance here before promotion.
