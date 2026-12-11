@@ -11,6 +11,9 @@
     </nav>
     <div class="d-flex justify-content-between align-items-center">
         <h1>API Management</h1>
+        @can('integration.api_manage')
+            <a class="btn btn-outline-primary" href="{{ route('tech.admin.system.integrations.api.mcp.connections') }}">Nexum MCP-tilkoblinger</a>
+        @endcan
         <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createApiKeyModal">
             <i class="bi bi-plus-lg"></i> Create API Key
         </button>

@@ -7,6 +7,7 @@ use App\Modules\Integration\Controllers\Admin\ApiController;
 use App\Modules\Integration\Controllers\Admin\CloudFactoryController;
 use App\Modules\Integration\Controllers\Admin\EmailProviderController;
 use App\Modules\Integration\Controllers\Admin\IntegrationsController;
+use App\Modules\Integration\Controllers\Admin\McpConnectionController;
 use App\Modules\Integration\Controllers\Admin\RmmAlertRuleController;
 use App\Modules\Integration\Controllers\Public\CloudFactoryWebhookController;
 use App\Modules\Integration\Controllers\Tech\AiChatController;
@@ -42,6 +43,10 @@ Route::get('/clients/tripletex/customer/{customer}/profile', [\App\Modules\Integ
     ->whereNumber('customer')->middleware('throttle:20,1')->name('clients.tripletex.profile');
 
 Route::middleware('admin')->group(function () {
+    Route::get('/admin/system/integrations/nexum-mcp', [McpConnectionController::class, 'index'])->middleware('can:integration.api_manage')->name('admin.system.integrations.api.mcp.connections');
+    Route::post('/admin/system/integrations/nexum-mcp', [McpConnectionController::class, 'store'])->middleware('throttle:10,1')->middleware('can:integration.api_manage')->name('admin.system.integrations.api.mcp.connections.store');
+    Route::post('/admin/system/integrations/nexum-mcp/{connection}/customer-access', [McpConnectionController::class, 'requestCustomerAccess'])->whereUuid('connection')->middleware(['can:integration.api_manage', 'throttle:10,1'])->name('admin.system.integrations.api.mcp.connections.customer-access');
+    Route::delete('/admin/system/integrations/nexum-mcp/{connection}', [McpConnectionController::class, 'destroy'])->whereUuid('connection')->middleware('can:integration.api_manage')->name('admin.system.integrations.api.mcp.connections.destroy');
     Route::post('/admin/system/integrations/tripletex/{connection}/customers/{link}/sync-profile', [\App\Modules\Integration\Controllers\Admin\TripletexCustomerController::class, 'syncProfile'])->whereUuid('connection')->whereNumber('link')->name('admin.system.integrations.tripletex.customers.sync-profile');
     Route::post('/admin/system/integrations/tripletex/{connection}/customers/{link}/profile-site', [\App\Modules\Integration\Controllers\Admin\TripletexCustomerController::class, 'bindProfileSite'])->whereUuid('connection')->whereNumber('link')->name('admin.system.integrations.tripletex.customers.profile-site');
 

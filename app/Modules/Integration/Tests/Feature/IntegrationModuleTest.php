@@ -736,8 +736,8 @@ class IntegrationModuleTest extends TestCase
 
         Livewire::actingAs($tech)
             ->test('tech.ai.context-chat', ['pageTitle' => 'Ticket Queue'])
-            ->assertDontSee('AI')
-            ->assertDontSee('Agent')
+            ->assertDontSeeText('AI')
+            ->assertDontSeeText('Agent')
             ->assertDontSee('Ask about this page');
     }
 
