@@ -2,6 +2,8 @@
 
 namespace App\Modules\Integration\Controllers\Admin;
 
+use App\Modules\Integration\Controllers\Api\V1\AgentAccessRequestController;
+use App\Modules\Integration\Support\AgentToolCatalogue;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -17,7 +19,10 @@ class McpConnectionController
         $connections = DB::table('mcp_admin_connections')->where('owner_id', $request->user()->getKey())
             ->orderBy('name')->get(['id', 'name']);
 
-        return response()->view('integration::Tech.Admin.System.Integrations.mcp.connections', compact('connections'))
+        $customerTools = array_keys(array_filter(AgentToolCatalogue::definitions(), static fn (array $tool): bool => ($tool['scope'] ?? 'customer') === 'customer' && AgentToolCatalogue::eligible($tool, 'agent')));
+        sort($customerTools);
+
+        return response()->view('integration::Tech.Admin.System.Integrations.mcp.connections', compact('connections', 'customerTools'))
             ->header('Cache-Control', 'private, no-store');
     }
 
@@ -46,6 +51,51 @@ class McpConnectionController
         });
 
         return redirect()->route('tech.admin.system.integrations.api.mcp.connections');
+    }
+
+    public function requestCustomerAccess(Request $request, string $connection, AgentAccessRequestController $access): RedirectResponse
+    {
+        $fields = $request->validate([
+            'request_id' => ['required', 'uuid'], 'target_id' => ['required', 'uuid'],
+            'client_id' => ['required', 'integer', 'min:1'], 'tool_name' => ['required', 'string', 'max:120'],
+            'operation' => ['required', 'in:grant,revoke'], 'object_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $tool = AgentToolCatalogue::definitions()[$fields['tool_name']] ?? null;
+        abort_unless($tool && ($tool['scope'] ?? 'customer') === 'customer' && AgentToolCatalogue::eligible($tool, 'agent'), 422);
+        $fields['package'] = $tool['pack'];
+        if (! isset($fields['object_id'])) {
+            unset($fields['object_id']);
+        }
+        $owner = $request->user();
+        $receipt = DB::transaction(function () use ($connection, $owner, $access, $fields): string {
+            $saved = DB::table('mcp_admin_connections')->where('id', $connection)->where('owner_id', $owner->getKey())->lockForUpdate()->first();
+            abort_unless($saved, 404);
+            $token = PersonalAccessToken::findToken(Crypt::decryptString($saved->encrypted_credential));
+            $maxAge = config('sanctum.expiration');
+            abort_unless($token && (int) $saved->personal_access_token_id === (int) $token->getKey()
+                && $token->tokenable_type === $owner->getMorphClass() && (int) $token->tokenable_id === (int) $owner->getKey()
+                && $token->expires_at?->isFuture() && (! $maxAge || $token->created_at->gt(now()->subMinutes($maxAge))), 403);
+            $binding = DB::table('mcp_principals')->where('user_id', $owner->getKey())
+                ->where('personal_access_token_id', $token->getKey())->where('kind', 'employee')->lockForUpdate()->first();
+            abort_unless($binding && $binding->disabled_at === null && now()->lt($binding->expires_at)
+                && $binding->organization_id === config('agent-access.organization_id')
+                && $binding->environment === config('agent-access.environment')
+                && $owner->isActive() && ! $owner->isSystemActor() && $owner->checkPermissionTo('integration.mcp.request', 'web'), 403);
+            $target = DB::table('mcp_principals')->where('id', $fields['target_id'])->where('kind', 'agent')
+                ->where('organization_id', $binding->organization_id)->where('environment', $binding->environment)
+                ->where('department', $binding->department)->lockForUpdate()->first();
+            abort_unless($target, 404);
+
+            $command = Request::create('/', 'POST', $fields);
+            $command->setUserResolver(static fn () => (clone $owner)->withAccessToken($token));
+            $command->headers->set('X-Nexum-Principal', $binding->id);
+            $command->headers->set('X-Nexum-Expected-Kind', $binding->kind);
+            $command->headers->set('X-Nexum-Expected-User', (string) $owner->getKey());
+
+            return $access->store($command)->getData()->id;
+        }, attempts: 3);
+
+        return redirect()->route('tech.admin.system.integrations.api.mcp.connections')->with('mcp_access_request', $receipt);
     }
 
     public function destroy(Request $request, string $connection): RedirectResponse
