@@ -18,7 +18,7 @@
         "laravel-notification-channels/webpush": "^11.0",
         "laravel/fortify": "^1.31.1",
         "laravel/framework": "^12.0",
-        "laravel/mcp": "^0.3.4",
+        "laravel/mcp": "^1.2.1",
         "laravel/reverb": "^1.0",
         "laravel/sanctum": "^4.2",
         "laravel/tinker": "^2.10.1",
@@ -32,7 +32,7 @@
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
-        "laravel/boost": "^1.8",
+        "laravel/boost": "^2.11.1",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",

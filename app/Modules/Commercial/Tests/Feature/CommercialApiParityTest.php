@@ -129,17 +129,22 @@ class CommercialApiParityTest extends TestCase
         $this->withToken($employee->createToken('Commercial Dev MCP', $scopes)->plainTextToken);
         auth()->forgetGuards();
         $rpc('initialize', ['protocolVersion' => '2025-06-18', 'capabilities' => (object) [],
-            'clientInfo' => ['name' => 'Test', 'version' => '1']])->assertOk()->assertJsonPath('result.serverInfo.name', 'Nexum Commercial');
+            'clientInfo' => ['name' => 'Test', 'version' => '1']])->assertOk()
+            ->assertJsonPath('result.serverInfo.name', 'Nexum Commercial')
+            ->assertJsonPath('result.protocolVersion', '2025-06-18');
         $rpc('initialize', ['protocolVersion' => '2025-11-25', 'capabilities' => (object) [],
             'clientInfo' => ['name' => 'Newer MCP client', 'version' => '1']])->assertOk()
-            ->assertJsonPath('result.protocolVersion', '2025-06-18');
+            ->assertJsonPath('result.protocolVersion', '2025-11-25');
+        $rpc('initialize', ['protocolVersion' => '2099-01-01', 'capabilities' => (object) [],
+            'clientInfo' => ['name' => 'Unknown protocol client', 'version' => '1']])->assertOk()
+            ->assertJsonPath('result.protocolVersion', '2025-11-25');
         $catalogue = $rpc('tools/list')->assertOk()->assertJsonCount(12, 'result.tools')->json('result.tools');
         $tools = collect($catalogue)->keyBy('name');
         $link = $tools['api_v1_commercial_services_update_patch']['inputSchema'];
         $this->assertEqualsCanonicalizing(['costs', 'terms'], array_keys($link['properties']['body']['properties']));
         $this->assertContains('If-Match', $link['required']);
-        $call = function ($name, array $arguments) use ($rpc) {
-            return $rpc('tools/call', ['name' => 'api_v1_commercial_'.$name, 'arguments' => (object) $arguments])->assertOk();
+        $call = function ($name, array $arguments, int $httpStatus = 200) use ($rpc) {
+            return $rpc('tools/call', ['name' => 'api_v1_commercial_'.$name, 'arguments' => (object) $arguments])->assertStatus($httpStatus);
         };
         $read = function ($name, $args, $status = 200) use ($call) {
             $response = $call($name, $args)->assertJsonPath('result.isError', false);
@@ -172,12 +177,12 @@ class CommercialApiParityTest extends TestCase
         auth()->forgetGuards();
         $this->withToken($employee->createToken('Read only', ['commercial.read'])->plainTextToken);
         $rpc('tools/list')->assertJsonCount(9, 'result.tools');
-        $call('costs_store_post', $cost)->assertJsonPath('error.code', -32602);
+        $call('costs_store_post', $cost, 400)->assertJsonPath('error.code', -32602);
         auth()->forgetGuards();
         $denied = User::factory()->create(['status' => User::STATUS_ACTIVE]);
         $this->withToken($denied->createToken('Missing native grants', $scopes)->plainTextToken);
         $rpc('tools/list')->assertJsonCount(0, 'result.tools');
-        $call('costs_store_post', $cost)->assertJsonPath('error.code', -32602);
+        $call('costs_store_post', $cost, 400)->assertJsonPath('error.code', -32602);
         $this->withHeader('Origin', 'https://other.invalid');
         $rpc('tools/list')->assertForbidden();
     }
