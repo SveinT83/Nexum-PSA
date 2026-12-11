@@ -40861,7 +40861,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -41024,7 +41024,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -41141,7 +41141,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -41311,7 +41311,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -41481,7 +41481,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             }
@@ -41636,7 +41636,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -41930,7 +41930,7 @@
                 },
                 "security": [
                     {
-                        "sanctum": []
+                        "bearerAuth": []
                     }
                 ]
             },
@@ -74496,6 +74496,197 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/api/v1/integrations/book-stack/status": {
+            "get": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Read the locally recorded BookStack installation status without contacting the provider",
+                "operationId": "getBookStackIntegrationStatus",
+                "responses": {
+                    "200": {
+                        "description": "BookStack installation status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.read"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/test": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Probe the configured BookStack service and record its health result",
+                "operationId": "testBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Persisted healthy status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Persisted unhealthy status or installation configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationStatusResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/pull": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Import from the configured BookStack service using the native sync workflow",
+                "operationId": "pullBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Pull outcome and current status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Pull completed with failures or did not pass installation configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
+            }
+        },
+        "/api/v1/integrations/book-stack/push": {
+            "post": {
+                "tags": [
+                    "Integration"
+                ],
+                "summary": "Publish previously selected Knowledge content through the configured two-way sync",
+                "operationId": "pushBookStackIntegration",
+                "responses": {
+                    "200": {
+                        "description": "Push outcome and current status",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Push completed with failed or skipped records, or did not pass configuration validation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/BookStackIntegrationSyncResponse"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/ParityReadError"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Nexum authentication required"
+                    },
+                    "403": {
+                        "description": "Missing Nexum API scope"
+                    }
+                },
+                "security": [
+                    {
+                        "bearerAuth": []
+                    }
+                ],
+                "x-required-scopes": [
+                    "integration.bookstack.run"
+                ]
             }
         },
         "/api/v1/agent-access/readiness": {
@@ -125281,12 +125472,12 @@
                 "tags": [
                     "Storage"
                 ],
-                "summary": "policy show",
-                "description": "Required token abilities: storage.policy.read. Current active staff browser permissions are also required. New writes require Idempotency-Key; supplied revisions are checked. Queued/unknown state is not completion.",
+                "summary": "Read the organization supplier-order automation policy and current ETag",
+                "description": "Requires storage.policy.read and the active staff permission storage.purchase_import_policy_manage. Reading never creates a policy.",
                 "operationId": "storageApiPolicyShowGet",
                 "responses": {
                     "200": {
-                        "description": "Verified domain result; inspect queued/unknown state explicitly",
+                        "description": "Current configuration and bounded revision history",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -125301,20 +125492,8 @@
                     "403": {
                         "description": "Missing current permission or token ability"
                     },
-                    "404": {
-                        "description": "Resource not found or belongs to another parent"
-                    },
-                    "409": {
-                        "description": "Lifecycle, key conflict, concurrency or disabled runtime"
-                    },
-                    "412": {
-                        "description": "Stale revision"
-                    },
                     "422": {
-                        "description": "Invalid request or domain validation"
-                    },
-                    "428": {
-                        "description": "Required idempotency header missing"
+                        "description": "Invalid request"
                     },
                     "503": {
                         "description": "Required storage unavailable"
@@ -125330,8 +125509,8 @@
                 "tags": [
                     "Storage"
                 ],
-                "summary": "policy update",
-                "description": "Required token abilities: storage.policy.update. Current active staff browser permissions are also required. New writes require Idempotency-Key; supplied revisions are checked. Queued/unknown state is not completion.",
+                "summary": "Save a supplier-order policy for future imports. Enabled runtime or AI modes require explicit confirmation.",
+                "description": "Requires storage.policy.update and the active staff permission storage.purchase_import_policy_manage. Non-off runtime or AI modes require the server automation flag and confirm=true. If-Match is optional and checked when supplied.",
                 "operationId": "storageApiPolicyUpdatePut",
                 "parameters": [
                     {
@@ -125364,11 +125543,44 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Verified domain result; inspect queued/unknown state explicitly",
+                        "description": "Committed configuration and operation ID",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/StorageApiPolicyResponse"
+                                }
+                            }
+                        }
+                    },
+                    "202": {
+                        "description": "Storage operation requires reconciliation",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "state",
+                                        "reconciliation_required",
+                                        "operation_id"
+                                    ],
+                                    "properties": {
+                                        "state": {
+                                            "type": "string",
+                                            "enum": [
+                                                "unknown"
+                                            ]
+                                        },
+                                        "reconciliation_required": {
+                                            "type": "boolean"
+                                        },
+                                        "operation_id": {
+                                            "type": "string"
+                                        },
+                                        "replayed": {
+                                            "type": "boolean"
+                                        }
+                                    },
+                                    "type": "object",
+                                    "additionalProperties": false
                                 }
                             }
                         }
@@ -125379,17 +125591,14 @@
                     "403": {
                         "description": "Missing current permission or token ability"
                     },
-                    "404": {
-                        "description": "Resource not found or belongs to another parent"
-                    },
                     "409": {
-                        "description": "Lifecycle, key conflict, concurrency or disabled runtime"
+                        "description": "Idempotency conflict or disabled automation runtime"
                     },
                     "412": {
                         "description": "Stale revision"
                     },
                     "422": {
-                        "description": "Invalid request or domain validation"
+                        "description": "Invalid configuration or missing confirmation"
                     },
                     "428": {
                         "description": "Required idempotency header missing"
@@ -125410,28 +125619,9 @@
                 "tags": [
                     "Storage"
                 ],
-                "summary": "policy preview",
-                "description": "Required token abilities: storage.policy.update. Current active staff browser permissions are also required. New writes require Idempotency-Key; supplied revisions are checked. Queued/unknown state is not completion.",
+                "summary": "Preview supplier-order policy settings and the current ETag without saving",
+                "description": "Requires storage.policy.update and the active staff permission storage.purchase_import_policy_manage. The response describes the proposed settings and the requirements for a later update.",
                 "operationId": "storageApiPolicyPreviewPost",
-                "parameters": [
-                    {
-                        "name": "Idempotency-Key",
-                        "in": "header",
-                        "required": false,
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 200,
-                            "minLength": 8
-                        }
-                    },
-                    {
-                        "name": "If-Match",
-                        "in": "header",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -125444,7 +125634,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Verified domain result; inspect queued/unknown state explicitly",
+                        "description": "Validated policy preview",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -125459,20 +125649,8 @@
                     "403": {
                         "description": "Missing current permission or token ability"
                     },
-                    "404": {
-                        "description": "Resource not found or belongs to another parent"
-                    },
-                    "409": {
-                        "description": "Lifecycle, key conflict, concurrency or disabled runtime"
-                    },
-                    "412": {
-                        "description": "Stale revision"
-                    },
                     "422": {
                         "description": "Invalid request or domain validation"
-                    },
-                    "428": {
-                        "description": "Required idempotency header missing"
                     },
                     "503": {
                         "description": "Required storage unavailable"
@@ -188782,6 +188960,10 @@
                                 },
                                 "active": {
                                     "type": "boolean"
+                                },
+                                "page": {
+                                    "type": "integer",
+                                    "nullable": true
                                 }
                             },
                             "type": "object"
@@ -194444,6 +194626,203 @@
                     }
                 },
                 "type": "object"
+            },
+            "BookStackIntegrationSyncSummary": {
+                "properties": {
+                    "created": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "updated": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "skipped": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "candidates": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "conflicts": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "remote_deleted": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "failed": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "total": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "rate_limited": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "shelves": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "books": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "chapters": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "pages": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
+                    "errors": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationStatus": {
+                "required": [
+                    "configured",
+                    "active",
+                    "server",
+                    "is_healthy",
+                    "last_error",
+                    "last_error_at",
+                    "last_sync_at",
+                    "last_pull_at",
+                    "last_push_at",
+                    "sync_interval_minutes",
+                    "two_way_sync_enabled",
+                    "automatic_inbound_sync_enabled",
+                    "sync_mode",
+                    "last_pull_summary",
+                    "last_push_summary"
+                ],
+                "properties": {
+                    "configured": {
+                        "type": "boolean"
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "server": {
+                        "description": "Configured provider base URL.",
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "is_healthy": {
+                        "type": "boolean"
+                    },
+                    "last_error": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "last_error_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_sync_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_pull_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "last_push_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "sync_interval_minutes": {
+                        "type": "integer",
+                        "nullable": true,
+                        "maximum": 1440,
+                        "minimum": 1
+                    },
+                    "two_way_sync_enabled": {
+                        "type": "boolean"
+                    },
+                    "automatic_inbound_sync_enabled": {
+                        "type": "boolean"
+                    },
+                    "sync_mode": {
+                        "type": "string",
+                        "enum": [
+                            "pull_only",
+                            "two_way"
+                        ]
+                    },
+                    "last_pull_summary": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            }
+                        ],
+                        "nullable": true
+                    },
+                    "last_push_summary": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationStatusResponse": {
+                "required": [
+                    "data"
+                ],
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/BookStackIntegrationStatus"
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "BookStackIntegrationSyncResponse": {
+                "required": [
+                    "data"
+                ],
+                "properties": {
+                    "data": {
+                        "required": [
+                            "summary",
+                            "status"
+                        ],
+                        "properties": {
+                            "summary": {
+                                "$ref": "#/components/schemas/BookStackIntegrationSyncSummary"
+                            },
+                            "status": {
+                                "$ref": "#/components/schemas/BookStackIntegrationStatus"
+                            }
+                        },
+                        "type": "object",
+                        "additionalProperties": false
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
             },
             "DomainApiAuditReadback": {
                 "properties": {
@@ -230557,50 +230936,103 @@
                 "additionalProperties": false
             },
             "StorageApiRequestPolicyUpdate": {
+                "required": [
+                    "runtime_mode",
+                    "ai_mode",
+                    "amount_tolerance",
+                    "max_lines",
+                    "max_quantity_per_line",
+                    "max_order_total",
+                    "max_new_items",
+                    "supplier_bootstrap_mode",
+                    "new_item_mode"
+                ],
                 "properties": {
                     "runtime_mode": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "off",
+                            "shadow",
+                            "review",
+                            "auto_deterministic",
+                            "auto_verified_ai"
+                        ]
                     },
                     "default_warehouse_id": {
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "ai_agent_id": {
+                        "description": "Required when AI is enabled.",
                         "type": "integer",
-                        "nullable": true
+                        "nullable": true,
+                        "minimum": 1
                     },
                     "ai_mode": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "off",
+                            "fallback",
+                            "always"
+                        ]
                     },
                     "amount_tolerance": {
-                        "type": "string",
-                        "nullable": true
+                        "anyOf": [
+                            {
+                                "type": "number",
+                                "maximum": 1000,
+                                "minimum": 0
+                            },
+                            {
+                                "type": "string",
+                                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                            }
+                        ]
                     },
                     "max_lines": {
                         "type": "integer",
-                        "nullable": true
+                        "maximum": 500,
+                        "minimum": 1
                     },
                     "max_quantity_per_line": {
                         "type": "integer",
-                        "nullable": true
+                        "maximum": 1000000,
+                        "minimum": 1
                     },
                     "max_order_total": {
-                        "type": "string",
-                        "nullable": true
+                        "anyOf": [
+                            {
+                                "type": "number",
+                                "maximum": 999999999999.99,
+                                "minimum": 0
+                            },
+                            {
+                                "type": "string",
+                                "pattern": "^[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+                            }
+                        ]
                     },
                     "max_new_items": {
                         "type": "integer",
-                        "nullable": true
+                        "maximum": 500,
+                        "minimum": 0
                     },
                     "supplier_bootstrap_mode": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "existing_only",
+                            "review_candidate",
+                            "create_active"
+                        ]
                     },
                     "new_item_mode": {
                         "type": "string",
-                        "nullable": true
+                        "enum": [
+                            "review_only",
+                            "create_review_item",
+                            "create_active_item"
+                        ]
                     },
                     "silent_success": {
                         "type": "boolean"
@@ -230609,6 +231041,7 @@
                         "type": "boolean"
                     },
                     "confirm": {
+                        "description": "Explicit confirmation for an update that enables a runtime or AI mode.",
                         "type": "boolean"
                     }
                 },
@@ -230616,63 +231049,7 @@
                 "additionalProperties": false
             },
             "StorageApiRequestPolicyPreview": {
-                "properties": {
-                    "runtime_mode": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "default_warehouse_id": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "ai_agent_id": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "ai_mode": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "amount_tolerance": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "max_lines": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "max_quantity_per_line": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "max_order_total": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "max_new_items": {
-                        "type": "integer",
-                        "nullable": true
-                    },
-                    "supplier_bootstrap_mode": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "new_item_mode": {
-                        "type": "string",
-                        "nullable": true
-                    },
-                    "silent_success": {
-                        "type": "boolean"
-                    },
-                    "daily_digest_enabled": {
-                        "type": "boolean"
-                    },
-                    "confirm": {
-                        "type": "boolean"
-                    }
-                },
-                "type": "object",
-                "additionalProperties": false
+                "$ref": "#/components/schemas/StorageApiRequestPolicyUpdate"
             },
             "StorageApiRequestBoxesStore": {
                 "required": [
@@ -246938,6 +247315,10 @@
         {
             "name": "Intake",
             "description": "Intake"
+        },
+        {
+            "name": "Integration",
+            "description": "Integration"
         },
         {
             "name": "Knowledge",

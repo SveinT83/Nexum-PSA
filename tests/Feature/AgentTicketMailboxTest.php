@@ -6,13 +6,17 @@ use App\Models\Clients\Client;
 use App\Models\Core\User;
 use App\Modules\Email\Models\EmailAccount;
 use App\Modules\Email\Models\EmailAccountUserGrant;
+use App\Modules\Email\Models\EmailComposerDraft;
 use App\Modules\Email\Models\EmailConversation;
 use App\Modules\Email\Models\EmailFolder;
 use App\Modules\Email\Models\EmailMailboxPlacement;
 use App\Modules\Email\Models\EmailMessage;
+use App\Modules\Email\Models\EmailTicketConversationLink;
 use App\Modules\Integration\Support\AgentTicketMailbox;
 use App\Modules\Ticket\Actions\StoreTicket;
+use App\Modules\Ticket\Models\TicketEmailOutboundCommunication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -66,6 +70,20 @@ final class AgentTicketMailboxTest extends TestCase
         $invoke('placement', ['placement_id' => $allowed->id])->assertNotFound();
         $grant = EmailAccountUserGrant::create(['email_account_id' => $account->id, 'user_id' => $actor->id,
             'can_view' => true, 'can_organize' => false, 'can_send' => false, 'granted_by' => $actor->id, 'granted_at' => now()]);
+        $link = EmailTicketConversationLink::query()->create(['ticket_id' => $ticket->id, 'email_message_id' => $allowed->email_message_id,
+            'email_mailbox_placement_id' => $allowed->id, 'account_id' => $account->id, 'email_conversation_id' => $thread->id,
+            'linked_by' => $actor->id, 'conversation_key' => $thread->conversation_key, 'relationship_role' => EmailTicketConversationLink::ROLE_PRIMARY,
+            'audience' => EmailTicketConversationLink::AUDIENCE_CUSTOMER, 'status' => EmailTicketConversationLink::STATUS_ACTIVE, 'linked_at' => now()]);
+        $draft = EmailComposerDraft::query()->create(['user_id' => $actor->id, 'email_account_id' => $account->id, 'provider_binding_version' => 1,
+            'mode' => 'reply', 'draft_key' => 'fixture-ticket-mail-reply']);
+        $communication = TicketEmailOutboundCommunication::query()->create(['ticket_id' => $ticket->id,
+            'email_ticket_conversation_link_id' => $link->id, 'email_account_id' => $account->id, 'email_conversation_id' => $thread->id,
+            'source_email_message_id' => $allowed->email_message_id, 'source_email_mailbox_placement_id' => $allowed->id,
+            'email_composer_draft_id' => $draft->id, 'operation_kind' => 'reply', 'audience' => EmailTicketConversationLink::AUDIENCE_CUSTOMER,
+            'state' => TicketEmailOutboundCommunication::STATE_ACCEPTED, 'recipient_fingerprint' => str_repeat('1', 64),
+            'thread_fingerprint' => str_repeat('2', 64), 'subject_fingerprint' => str_repeat('3', 64), 'source_fingerprint' => str_repeat('4', 64),
+            'provider_binding_version' => 1, 'idempotency_key' => 'fixture-ticket-mail-reply', 'actor_id' => $actor->id, 'accepted_at' => now()]);
+        $this->assertNativeMailboxRoleBoundary($headers, $scope, $actor, $account, $link, $communication);
         $invoke('ticket_placements')->assertOk()->assertJsonCount(1, 'items')->assertJsonMissingPath('items.0.message');
         $invoke('placement', ['placement_id' => $allowed->id])->assertOk()->assertJsonPath('message.body_text', 'Fixture 1');
         $invoke('placement', ['placement_id' => $foreign->id])->assertNotFound();
@@ -111,5 +129,43 @@ final class AgentTicketMailboxTest extends TestCase
         $invoke('placement', ['placement_id' => $allowed->id])->assertNotFound();
         $ticket->update(['metadata' => ['transfer_message_cutoff' => 1]]);
         $invoke('ticket_placements')->assertForbidden();
+    }
+
+    private function assertNativeMailboxRoleBoundary(array $employeeHeaders, array $scope, User $employee, EmailAccount $account,
+        EmailTicketConversationLink $link, TicketEmailOutboundCommunication $communication): void
+    {
+        $principal = (string) Str::uuid();
+        $machine = User::factory()->create(['status' => User::STATUS_DISABLED, 'is_system_actor' => true, 'system_actor_key' => 'agentkontoret:'.$principal]);
+        $machine->givePermissionTo('ticket.view', 'email.inbox_view');
+        $token = $machine->createToken('machine mailbox denial fixture', ['nexum.mcp.use'], now()->addHour());
+        DB::table('mcp_principals')->insert(['id' => $principal, 'kind' => 'agent', 'user_id' => $machine->id,
+            'organization_id' => config('agent-access.organization_id'), 'environment' => 'test',
+            'personal_access_token_id' => $token->accessToken->id, 'expires_at' => now()->addHour()]);
+        EmailAccountUserGrant::create(['email_account_id' => $account->id, 'user_id' => $machine->id, 'can_view' => true,
+            'can_organize' => false, 'can_send' => false, 'granted_by' => $employee->id, 'granted_at' => now()]);
+        $machineHeaders = ['Authorization' => 'Bearer '.$token->plainTextToken, 'X-Nexum-Expected-Kind' => 'agent', 'X-Nexum-Principal' => $principal,
+            'X-Nexum-Expected-User' => (string) $machine->id, 'X-Correlation-ID' => (string) Str::uuid()];
+        $contract = ['nexum.mail.ticket_threads' => [], 'nexum.mail.ticket_delivery_status' => ['communication_id' => $communication->id]];
+        foreach ([$principal, $employeeHeaders['X-Nexum-Principal']] as $bound) {
+            foreach (array_keys($contract) as $tool) {
+                DB::table('mcp_tool_grants')->insert(['principal_id' => $bound, 'client_id' => $scope['client_id'], 'object_id' => $scope['ticket_id'], 'tool' => $tool]);
+            }
+        }
+        Auth::forgetGuards();
+        $visible = array_column($this->getJson('/api/v1/agent-access/catalogue', $machineHeaders)->assertOk()->json('tools'), 'name');
+        foreach ($contract as $tool => $args) {
+            $this->assertNotContains($tool, $visible);
+            $this->postJson('/api/v1/agent-access/tools/'.$tool, ['arguments' => $scope + $args], $machineHeaders)->assertForbidden();
+        }
+
+        Auth::forgetGuards();
+        $visible = array_column($this->getJson('/api/v1/agent-access/catalogue', $employeeHeaders)->assertOk()->json('tools'), 'name');
+        foreach (array_keys($contract) as $tool) {
+            $this->assertContains($tool, $visible);
+        }
+        $this->postJson('/api/v1/agent-access/tools/nexum.mail.ticket_threads', ['arguments' => $scope], $employeeHeaders)
+            ->assertOk()->assertJsonPath('items.0.id', $link->id);
+        $this->postJson('/api/v1/agent-access/tools/nexum.mail.ticket_delivery_status', ['arguments' => $scope + $contract['nexum.mail.ticket_delivery_status']], $employeeHeaders)
+            ->assertOk()->assertJsonPath('state', TicketEmailOutboundCommunication::STATE_ACCEPTED);
     }
 }

@@ -24,18 +24,21 @@ final class AgentToolCatalogue
             'nexum.tickets.get' => ['permission' => 'ticket.view', 'pack' => 'service', 'description' => 'Read the subject, status, key and recorded SLA response and resolution dates for a granted ticket. Unset dates are null. After customer transfer the SLA section reports unavailable.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id']],
             'nexum.tickets.add_internal_note' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Add an internal automation note to the indicated ticket. No customer message or notification is sent. Use a UUID idempotency key and keep it for read-back.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'body' => 'note', 'idempotency_key' => 'uuid']],
             'nexum.tickets.note_receipt' => ['permission' => 'ticket.note_internal', 'pack' => 'service', 'description' => 'Check whether this principal committed a note under this key. With an object-specific grant include the ticket ID in scope_id.', 'fields' => ['client_id' => 'id', 'idempotency_key' => 'uuid', 'scope_id' => 'id?']],
-            'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
+            'nexum.mail.ticket_delivery_status' => ['permission' => 'ticket.view', 'pack' => 'mail', 'principal_kinds' => ['employee'], 'description' => 'Read the persisted state, provider acceptance and Sent reconciliation of one accessible Ticket communication. Mailbox membership and private draft ownership are checked by Nexum Mail.', 'fields' => ['client_id' => 'id', 'ticket_id' => 'id', 'communication_id' => 'id']],
             'nexum.reports.ticket_status_counts' => ['permission' => 'ticket.view', 'pack' => 'management', 'description' => 'Count tickets by status in the specified creation-date range for one granted customer.', 'fields' => ['client_id' => 'id', 'from' => 'date', 'through' => 'date']],
         ] + AgentCustomerRecords::definitions() + AgentAssetRecords::definitions() + AgentManualAssets::reads() + AgentSalesQuotes::reads() + AgentSalesOpportunityTools::reads()
             + AgentSalesLeadTools::reads() + AgentRiskTools::reads() + AgentClientTimeReports::definitions() + AgentEconomyOrders::reads()
             + AgentCalendarTools::reads() + AgentStoragePurchases::definitions() + AgentTaskTemplates::definitions() + AgentSignalRecords::definitions()
             + AgentMarketingRecords::definitions() + AgentRelationshipRecords::definitions()
-            + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
+            + AgentTicketRecords::definitions() + AgentTicketMailbox::definitions() + AgentTicketReplyDraft::definitions()
+            + AgentTicketWorkflowRecords::definitions() + AgentTicketRelationshipRecords::definitions()
             + AgentTicketTimeMaintenance::definitions() + AgentTicketPlannedLineTools::definitions()
             + AgentIntakeRecords::definitions() + AgentTicketCatalog::definitions() + AgentTicketHistory::definitions()
             + AgentCommercialCatalog::definitions() + AgentNativeOrganizationTools::definitions() + AgentClientWorkspaceReads::definitions()
             + AgentTicketDocumentation::reads() + AgentTicketLinkedRecords::definitions() + AgentKnowledgeArticles::reads() + AgentDocumentationRecords::reads()
-            + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentCommercialCommunication::reads() + AgentLicenceRecords::definitions()
+            + AgentKnowledgeBookStackStatus::definitions()
+            + AgentExternalTicketCommands::definitions() + AgentCommercialRecords::definitions() + AgentCommercialCommunication::reads()
+            + AgentCommercialDeliveryReceipt::definitions() + AgentContractAttestationPreview::definitions() + AgentLicenceRecords::definitions()
             + AgentTimebankCommands::definitions() + AgentContractDrafts::definitions() + AgentClientProfileTools::definitions()
             + AgentPublicDiscovery::definitions() + AgentClientTimeUsage::definitions() + AgentQuickTimebankTools::definitions()
             + AgentContacts::reads() + AgentTicketCosts::reads() + AgentTaskClassification::definitions() + AgentSalesQuoteDraftTools::reads()
@@ -59,6 +62,7 @@ final class AgentToolCatalogue
             $properties[$field] = match (rtrim($kind, '?')) {
                 'id' => ['type' => 'integer', 'minimum' => 1],
                 'nullable_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
+                'task_estimate' => ['type' => ['integer', 'null'], 'minimum' => 1, 'maximum' => 4294967295],
                 'nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 10000],
                 'sales_nullable_note' => ['type' => ['string', 'null'], 'maxLength' => 4000],
                 'sales_count' => ['type' => ['integer', 'null'], 'minimum' => 0, 'maximum' => 1000000],
@@ -78,6 +82,7 @@ final class AgentToolCatalogue
                 'quote_cadence' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Support\SalesQuotePresentation::CADENCES)],
                 'sales_local_activity_type' => ['type' => 'string', 'enum' => AgentSalesOpportunityTools::LOCAL_ACTIVITY_TYPES],
                 'contract_communication_kind' => ['type' => 'string', 'enum' => AgentCommercialCommunication::KINDS],
+                'legacy_document_type' => ['type' => 'string', 'enum' => AgentContractAttestationPreview::DOCUMENT_TYPES],
                 'lead_type' => ['type' => 'string', 'enum' => array_keys(\App\Modules\Sales\Actions\EnsureSalesDefaults::TYPES)],
                 'lead_temperature' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
                 'lead_estimate' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 1000000],
@@ -100,6 +105,7 @@ final class AgentToolCatalogue
                 'ticket_cost_quantity' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100000],
                 'ticket_cost_amount' => ['type' => 'number', 'minimum' => 0, 'maximum' => 9999999999.99],
                 'ticket_cost_currency' => ['type' => 'string', 'pattern' => '^[A-Za-z]{3}$'],
+                'ticket_mail_reply_mode' => ['type' => 'string', 'enum' => AgentTicketReplyDraft::MODES],
                 'client_time_rate' => ['type' => 'string', 'maxLength' => 50,
                     'pattern' => '^(?:(?:contract|global):[1-9][0-9]{0,17}|contract-fallback:[1-9][0-9]{0,17}:[1-9][0-9]{0,17})$'],
                 'stakeholder_note' => ['type' => ['string', 'null'], 'maxLength' => 1000],

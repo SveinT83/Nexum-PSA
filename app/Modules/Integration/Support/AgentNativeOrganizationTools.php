@@ -32,7 +32,7 @@ final class AgentNativeOrganizationTools
             $definitions[$name] = ['pack' => self::PACKAGE, 'scope' => 'organization', 'principal_kinds' => $op['principalKinds'] ?? ['employee'],
                 'permission' => $op['permission'], 'description' => $op['description'], 'fields' => [],
                 'additionalPermissions' => $op['additionalPermissions'] ?? [],
-                'write' => $op['method'] !== 'GET', 'nativeAuthorization' => true];
+                'write' => self::isWrite($op), 'nativeAuthorization' => true];
         }
 
         return $definitions;
@@ -41,13 +41,16 @@ final class AgentNativeOrganizationTools
     public static function contract(string $name): array
     {
         $op = self::operations()[$name];
-        $write = $op['method'] !== 'GET';
+        $write = self::isWrite($op);
         $schema = $op['inputSchema'];
         $description = $op['description'].' Requires an organization grant for this operation and the caller’s native Nexum API authorization.';
         if ($write) {
             $schema['properties']['receipt_only'] = ['type' => 'boolean',
-                'description' => 'Read the committed result for the same arguments and key.'];
+                'description' => 'Look up the recorded outcome for the same arguments and key.'];
             $description .= ' Reuse the same arguments and key with receipt_only to check a prior result.';
+            if (self::isBookStackCommand($op)) {
+                $description .= ' A state of unconfirmed requires reconciliation. Reuse the key to check the receipt after an interruption.';
+            }
         }
 
         return ['name' => $name, 'scope' => 'organization', 'description' => $description, 'inputSchema' => self::schemaObjects($schema),
@@ -83,14 +86,48 @@ final class AgentNativeOrganizationTools
             $evidence = null;
             if (AgentNativeReportDiscoveryPolicy::applies($op)) {
                 $evidence = 'Original ReportRegistry index and detail responses are compared with both named organization tools under the same actor and current permissions.';
+            } elseif ($op['method'] === 'GET' && in_array($op['routeName'], ['api.v1.data-exchange.sources.index', 'api.v1.data-exchange.sources.show'], true)) {
+                $evidence = 'AgentNativeDataExchangeCatalogTest compares each complete native response using the same employee credential, visible source permissions and exact organization grant.';
+            } elseif ($op['method'] === 'GET' && $op['routeName'] === 'api.v1.sales.settings.approval-policy') {
+                $evidence = 'AgentNativeOrganizationExecutorTest compares the complete approval policy and revision with the native employee GET, before and after a separately granted update.';
+            } elseif (self::isTicketContext($op)) {
+                $evidence = 'AgentNativeTicketDiscoveryTest checks full native Ticket form context with all catalog links on the PSA origin and the same employee token.';
             } elseif (preg_match('/^api\.v1\.taxonomy\.(categories|tags)\.(index:GET|show:GET|store:POST|update:PUT|update:PATCH|destroy:DELETE)$/D', $op['routeName'].':'.$op['method'])) {
                 $evidence = 'NativeReferenceActorTest compares all twelve named Taxonomy tools with their original HTTP status and full JSON resources, including filtered pagination and committed deletion.';
             }
             return ['method' => $op['method'], 'path' => $op['path'], 'parity' => [
                 'status' => $evidence === null ? 'partial' : 'verified',
-                'evidence' => $evidence ?? 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.',
+                'evidence' => $evidence ?? (self::isTicketCapabilities($op)
+                    ? 'Preserves the native employee and token eligibility flags for each operation. Static conditional_authorization text is filtered from the direct result.'
+                    : 'Uses a fixed native route and typed OpenAPI input with the original caller credential. Full business parity requires comparison with the native operation.'),
             ]];
         }, self::operations());
+    }
+
+    public static function isTicketContext(array $op): bool
+    {
+        return $op['method'] === 'GET' && $op['routeName'] === 'api.v1.tickets.context' && $op['path'] === '/api/v1/tickets/context';
+    }
+
+    private static function isTicketCapabilities(array $op): bool
+    {
+        return $op['method'] === 'GET' && $op['routeName'] === 'api.v1.tickets.capabilities' && $op['path'] === '/api/v1/tickets/capabilities';
+    }
+
+    public static function isReadOnlyPost(array $op): bool
+    {
+        $reviewed = match ($op['path']) {
+            '/api/v1/storage/automation-policy/preview' => ['api.v1.storage.policy.preview', \App\Modules\Storage\Controllers\Api\V1\StorageWorkflowController::class.'@read'],
+            '/api/v1/workday-settings/retention-preview' => ['api.v1.workdays.retention-preview', \App\Modules\Workday\Controllers\Admin\RetentionController::class.'@preview'],
+            default => null,
+        };
+        return ($op['readOnly'] ?? false) === true && $op['method'] === 'POST'
+            && $reviewed === [$op['routeName'], $op['action']];
+    }
+
+    private static function isWrite(array $op): bool
+    {
+        return $op['method'] !== 'GET' && ! self::isReadOnlyPost($op);
     }
 
     public static function dispatch(Request $outer, string $name): JsonResponse
@@ -100,7 +137,7 @@ final class AgentNativeOrganizationTools
         $input = $outer->validate(['arguments' => 'present|array', 'task_reference' => ['sometimes', 'string', 'regex:/\A[A-Za-z0-9_.-]{1,96}\z/']]);
         abort_if(array_diff(array_keys($outer->all()), ['arguments', 'task_reference']), 422);
         $args = $input['arguments'];
-        $write = $op['method'] !== 'GET';
+        $write = self::isWrite($op);
         $receiptOnly = $args['receipt_only'] ?? false;
         if ($write && array_key_exists('receipt_only', $args)) {
             abort_unless(is_bool($receiptOnly), 422);
@@ -116,6 +153,9 @@ final class AgentNativeOrganizationTools
                 && AgentAccessIdentity::allowsOrganizationTool($principal, $name)
                 && $executor->canInvoke($outer, $principal, $op), 403);
             $nativeArgs = Arr::only($args, ['path', 'query', 'headers', 'body']);
+            if ($write && str_starts_with($op['routeName'], 'api.v1.booking.')) {
+                abort_unless(config('booking.api_staff_writes_enabled'), 503, 'Booking API mutation execution is disabled.');
+            }
             if (! $write) {
                 return self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
             }
@@ -129,42 +169,96 @@ final class AgentNativeOrganizationTools
             if ($existing) {
                 abort_unless((string) $existing->native_token_id === (string) $token->id && $existing->department === $principal->department, 403);
                 abort_unless(hash_equals($existing->fingerprint, $fingerprint), 409);
+                if ($op['routeName'] === 'api.v1.workdays.settings.update') {
+                    abort_unless(DB::table('workday_mutation_receipts')->where('actor_id', $principal->user_id)
+                        ->where('operation', 'settings:manual_workflow')->where('key_hash', $scope['key_hash'])
+                        ->where('expires_at', '>', now())->exists(), 410);
+                }
                 return self::response($op, json_decode($existing->result, true, flags: JSON_THROW_ON_ERROR));
             }
             abort_if($receiptOnly, 404, 'No committed receipt for this operation.');
             if (in_array('Idempotency-Key', array_column($op['parameters'], 'name'), true)) {
                 $nativeArgs['headers']['Idempotency-Key'] = $key;
             }
-            $result = self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
+            $receipt = $scope + ['id' => (string) Str::uuid(), 'native_token_id' => $token->id,
+                'department' => $principal->department, 'fingerprint' => $fingerprint, 'correlation_id' => $correlation,
+                'task_reference' => $input['task_reference'] ?? null, 'created_at' => now()];
+            $execute = static fn (): array => self::response($op, $executor->execute($outer, $principal, $name, $op, $nativeArgs));
+            if (self::isBookStackCommand($op)) {
+                // Commit the claim before contacting the provider. A lost response must never send the same operation twice.
+                abort_unless(DB::transactionLevel() === 1, 503, 'The provider operation needs a separately committed receipt.');
+                $pending = ['receipt_id' => $receipt['id'], 'state' => 'unconfirmed', 'reconciliation_required' => true,
+                    'status' => 202, 'headers' => [], 'body' => null];
+                DB::table('mcp_organization_operation_receipts')->insert($receipt + ['result' => json_encode($pending, JSON_THROW_ON_ERROR)]);
+                return static fn (): array => self::finishBookStackCommand($execute, $pending);
+            }
+            $result = $execute();
             if ($result['status'] < 200 || $result['status'] >= 300) {
                 throw new HttpResponseException(response()->json($result, $result['status'] >= 400 ? $result['status'] : 502)->header('Cache-Control', 'no-store'));
             }
-            if ($result['status'] >= 200 && $result['status'] < 300) {
-                $result['receipt_id'] = (string) Str::uuid();
-                DB::table('mcp_organization_operation_receipts')->insert($scope + ['id' => $result['receipt_id'],
-                    'native_token_id' => $token->id, 'department' => $principal->department, 'fingerprint' => $fingerprint,
-                    'correlation_id' => $correlation, 'task_reference' => $input['task_reference'] ?? null,
-                    'result' => json_encode($result, JSON_THROW_ON_ERROR), 'created_at' => now()]);
-            }
+            $result['receipt_id'] = $receipt['id'];
+            DB::table('mcp_organization_operation_receipts')->insert($receipt + ['result' => json_encode($result, JSON_THROW_ON_ERROR)]);
 
             return $result;
         });
+        if ($result instanceof \Closure) {
+            $result = $result();
+            // Provider I/O can outlive the grant. Keep the receipt and recheck access before returning its data.
+            $principal = app(AgentAccessIdentity::class)->require($outer);
+            abort_unless(AgentAccessIdentity::allowsOrganizationTool($principal, $name) && $executor->canInvoke($outer, $principal, $op), 403);
+        }
 
         Log::info('agent_access.organization_tool', ['principal' => $outer->header('X-Nexum-Principal'), 'tool' => $name,
             'organization' => config('agent-access.organization_id'), 'environment' => config('agent-access.environment'),
             'correlation_id' => $correlation, 'task_reference' => $input['task_reference'] ?? null, 'status' => $result['status']]);
-        return response()->json($result, $result['status'] >= 400 ? $result['status'] : 200)->header('Cache-Control', 'no-store');
+        return response()->json($result, $result['status'] >= 400 && ! $receiptOnly ? $result['status'] : 200)->header('Cache-Control', 'no-store');
+    }
+
+    public static function isBookStackCommand(array $op): bool
+    {
+        return $op['method'] === 'POST' && AgentBookStackProjection::matches($op);
+    }
+
+    private static function finishBookStackCommand(\Closure $execute, array $pending): array
+    {
+        $result = $execute();
+        if ($result['status'] >= 500) {
+            return $pending;
+        }
+        $completedWithErrors = $result['status'] === 422 && isset($result['body']['data']);
+        $result['state'] = match (true) {
+            $completedWithErrors => 'completed_with_errors',
+            $result['status'] >= 400 => 'rejected',
+            default => 'completed',
+        };
+        $result['receipt_id'] = $pending['receipt_id'];
+        $result['reconciliation_required'] = $completedWithErrors;
+        DB::table('mcp_organization_operation_receipts')->where('id', $pending['receipt_id'])
+            ->update(['result' => json_encode($result, JSON_THROW_ON_ERROR)]);
+        return $result;
     }
 
     private static function response(array $op, array $result): array
     {
         $status = $result['status'];
+        $result['body'] = AgentBookStackProjection::body($op, $result['body']);
         $shape = $op['responseShapes'][$status] ?? null;
-        if ($status >= 400) {
+        if ($status === 422 && self::isBookStackCommand($op) && isset($result['body']['data'])) {
+            $shape = $op['responseShapes'][200];
+        } elseif ($status >= 400) {
             $shape = ['fields' => ['message' => true, 'code' => true, 'errors' => ['values' => ['list' => true]]]];
         }
         // An unlisted successful status may still have committed. Keep its receipt and status.
-        $result['body'] = self::project($result['body'], $shape ?? ['fields' => []]);
+        $body = self::project($result['body'], $shape ?? ['fields' => []]);
+        if ($status === 200 && self::isTicketCapabilities($op)
+            && ($shape['fields']['data']['fields']['operations']['list']['fields']['token_authorized']['scalar'] ?? null) === true) {
+            foreach ($result['body']['data']['operations'] ?? [] as $index => $row) {
+                if (is_int($index) && is_array($body['data']['operations'][$index] ?? null) && is_bool($row['token_authorized'] ?? null)) {
+                    $body['data']['operations'][$index]['token_authorized'] = $row['token_authorized'];
+                }
+            }
+        }
+        $result['body'] = $body;
 
         return $result;
     }

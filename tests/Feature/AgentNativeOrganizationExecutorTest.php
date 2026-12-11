@@ -6,6 +6,9 @@ use App\Models\Clients\Client;
 use App\Models\Core\User;
 use App\Modules\Commercial\Models\Economy\Units;
 use App\Modules\Documentation\Models\Vendor;
+use App\Modules\Integration\Support\DomainApiAudit;
+use App\Modules\Task\Actions\EnsureTaskDefaults;
+use App\Modules\Task\Models\TaskStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -186,6 +189,49 @@ final class AgentNativeOrganizationExecutorTest extends TestCase
         }
     }
 
+    public function test_task_settings_history_reads_only_configuration_receipts_with_exact_authority(): void
+    {
+        [$actor, $principal, $headers] = $this->bind();
+        $tool = 'nexum.org.task_settings.history.get';
+        $permission = Permission::findOrCreate('task.manage_settings', 'web');
+        $actor->givePermissionTo($permission);
+        $reader = $actor->createToken('Task settings read fixture', ['tasks.settings.read'], now()->addHour());
+        $writer = $actor->createToken('Task settings update fixture', ['tasks.settings.update'], now()->addHour());
+        $authenticated = $headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$reader->plainTextToken];
+        app(EnsureTaskDefaults::class)->handle();
+        $status = TaskStatus::query()->where('is_active', true)->where('is_default', false)->firstOrFail();
+
+        foreach ([41, 42] as $minutes) {
+            Auth::forgetGuards();
+            $this->putJson('/api/v1/task-settings', ['default_status_id' => $status->id,
+                'default_estimated_minutes' => $minutes, 'ticket_billing_minutes_mode' => 'actual'],
+                ['Authorization' => 'Bearer '.$writer->plainTextToken])->assertOk();
+        }
+        $client = Client::factory()->create();
+        app(DomainApiAudit::class)->record($actor, 'task', 'task.schedule.saved', $client, [], ['name' => 'Unrelated fixture'], ['schedule_id' => 42]);
+
+        $this->grant($actor, $principal, 'nexum.org.task_settings.show.get');
+        $this->invokeTool($authenticated, [], $tool)->assertForbidden();
+        $this->grant($actor, $principal, $tool);
+        $this->invokeTool($headers, [], $tool)->assertForbidden();
+        $this->invokeTool($headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$writer->plainTextToken], [], $tool)->assertForbidden();
+
+        Auth::forgetGuards();
+        $native = $this->getJson('/api/v1/task-settings/history?page=2&per_page=1', [
+            'Authorization' => 'Bearer '.$reader->plainTextToken,
+        ])->assertOk();
+        $direct = $this->invokeTool($authenticated, ['query' => ['page' => 2, 'per_page' => 1]], $tool)
+            ->assertOk()->assertJsonPath('status', 200)->assertJsonPath('body.meta.current_page', 2)
+            ->assertJsonPath('body.meta.total', 2)->assertJsonCount(1, 'body.data')
+            ->assertJsonPath('body.data.0.event', 'task.settings.updated')->assertJsonPath('body.data.0.causer_id', $actor->id)
+            ->assertJsonPath('body.data.0.subject_id', null)->assertJsonMissingPath('body.data.0.properties.before');
+        $this->assertSame($native->json('data'), $direct->json('body.data'));
+        $this->invokeTool($authenticated, ['query' => ['per_page' => 101]], $tool)->assertUnprocessable();
+
+        $actor->revokePermissionTo($permission);
+        $this->invokeTool($authenticated, [], $tool)->assertForbidden();
+    }
+
     public function test_company_profile_uses_current_etag_and_current_organization_grant(): void
     {
         [$actor, $principal, $headers] = $this->bind();
@@ -206,6 +252,39 @@ final class AgentNativeOrganizationExecutorTest extends TestCase
         $this->invokeTool($headers, array_replace($input, ['idempotency_key' => 'company-profile-stale']), $update)->assertStatus(412);
     }
 
+    public function test_sales_policy_reads_and_revises_the_native_policy_under_separate_organization_grants(): void
+    {
+        $read = 'nexum.org.sales.settings.approval_policy.get';
+        $write = 'nexum.org.sales.settings.approval_policy.update.patch';
+        $path = '/api/v1/sales/settings/approval-policy';
+        [$actor, $principal, $headers] = $this->bind();
+        $actor->givePermissionTo(Permission::findOrCreate('sales.manage_settings', 'web'));
+        $readonly = $actor->createToken('Policy read fixture', ['sales.settings.read'], now()->addHour());
+        $editor = $actor->createToken('Policy editor fixture', ['sales.settings.read', 'sales.settings.manage'], now()->addHour());
+        $asEditor = $headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$editor->plainTextToken];
+        $this->grant($actor, $principal, $read);
+        $initial = $this->invokeTool($asEditor, [], $read)->assertOk()->json('body');
+        Auth::forgetGuards();
+        $this->getJson($path, ['Authorization' => 'Bearer '.$readonly->plainTextToken])->assertOk()->assertExactJson($initial);
+        $input = [
+            'body' => ['enabled' => true, 'discount_percent_threshold' => 14, 'minimum_margin_percent' => 11,
+                'quote_total_ex_vat_threshold' => 22000, 'manual_line_ex_vat_threshold' => 5500],
+            'headers' => ['If-Match' => $initial['data']['revision']], 'idempotency_key' => (string) Str::uuid(),
+        ];
+        $this->invokeTool($asEditor, $input, $write)->assertForbidden();
+        $this->grant($actor, $principal, $write);
+        $this->invokeTool($headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$readonly->plainTextToken], $input, $write)->assertForbidden();
+        $saved = $this->invokeTool($asEditor, $input, $write)->assertOk()->assertJsonPath('body.data.enabled', true);
+        $this->invokeTool($asEditor, $input + ['receipt_only' => true], $write)->assertExactJson($saved->json());
+        $this->invokeTool($asEditor, $input, $write)->assertExactJson($saved->json());
+        $this->invokeTool($asEditor, array_replace($input, ['idempotency_key' => (string) Str::uuid()]), $write)->assertConflict();
+        Auth::forgetGuards();
+        $this->getJson($path, ['Authorization' => 'Bearer '.$readonly->plainTextToken])->assertOk()
+            ->assertExactJson(['data' => $saved->json('body.data')]);
+        $actor->revokePermissionTo('sales.manage_settings');
+        $this->invokeTool($asEditor, $input + ['receipt_only' => true], $write)->assertForbidden();
+    }
+
     public function test_staff_only_native_operation_rejects_a_genuine_separately_bound_agent_pat(): void
     {
         [$actor, $principal, $headers] = $this->bind('agent');
@@ -213,6 +292,18 @@ final class AgentNativeOrganizationExecutorTest extends TestCase
         $this->grant($actor, $principal);
 
         $this->invokeTool($headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$native->plainTextToken])->assertForbidden();
+        $this->assertNull($native->accessToken->fresh()->last_used_at);
+    }
+
+    public function test_task_settings_history_excludes_a_machine_with_an_exact_grant_and_native_pat(): void
+    {
+        [$actor, $principal, $headers] = $this->bind('agent');
+        $tool = 'nexum.org.task_settings.history.get';
+        $actor->givePermissionTo(Permission::findOrCreate('task.manage_settings', 'web'));
+        $native = $actor->createToken('Machine Task settings fixture', ['tasks.settings.read'], now()->addHour());
+        $this->grant($actor, $principal, $tool);
+
+        $this->invokeTool($headers + ['X-Nexum-Native-Bearer' => 'Bearer '.$native->plainTextToken], [], $tool)->assertForbidden();
         $this->assertNull($native->accessToken->fresh()->last_used_at);
     }
 

@@ -12,25 +12,31 @@ use App\Modules\Task\Actions\StoreTask;
 use App\Modules\Task\Controllers\Api\V1\TaskController;
 use App\Modules\Task\Controllers\Api\V1\TaskOperationController;
 use App\Modules\Task\Models\Task;
+use App\Modules\Task\Services\TaskApiPayload;
 use App\Modules\Task\Services\TaskApiScope;
 use App\Modules\Ticket\Controllers\Api\V1\TicketController;
 use App\Modules\Ticket\Models\Ticket;
+use App\Modules\Ticket\Models\TicketPriority;
+use App\Modules\Ticket\Models\TicketType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 use Symfony\Component\HttpFoundation\InputBag;
 
 final class AgentBusinessCommands
 {
+    public const REGISTER_TASK_TIME = 'nexum.tasks.register_time';
+
     private const TASK_ACTIONS = [
         'nexum.tasks.assign' => 'assign',
         'nexum.tasks.set_status' => 'status',
         'nexum.tasks.complete' => 'complete',
         'nexum.tasks.set_checklist_item' => 'checklist',
-        'nexum.tasks.register_time' => 'time',
+        self::REGISTER_TASK_TIME => 'time',
     ];
 
     public static function definitions(): array
@@ -42,21 +48,31 @@ final class AgentBusinessCommands
             'nexum.sites.update' => ['permission' => 'client.update', 'pack' => 'customers', 'description' => 'Save a customer site name and its supplied address fields. Use the current site revision from sites.get. Omitted fields retain their values.', 'fields' => ['site_id' => 'id', 'expected_revision' => 'revision'] + $siteFields],
             'nexum.opportunities.mark_lost' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Mark this customer opportunity lost using its current revision from opportunities.get. The native Sales action records the loss reason and clears its scheduled sales follow-up.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'lost_reason' => 'sales_note', 'internal_note' => 'sales_note?']],
             'nexum.opportunities.reopen' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Reopen a lost opportunity for this customer in a supported sales status. Supply the current revision from opportunities.get.', 'fields' => ['opportunity_id' => 'id', 'expected_revision' => 'revision', 'status' => 'reopen_status']],
-            'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service', 'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation.', 'fields' => ['subject' => 'title', 'description' => 'note?']],
-            'nexum.tasks.create' => ['permission' => 'task.create', 'pack' => 'projects', 'description' => 'Create an internal task owned by the granted customer using the native task workflow.', 'fields' => ['title' => 'title', 'description' => 'note?']],
+            'nexum.tickets.create' => ['permission' => 'ticket.create', 'pack' => 'service',
+                'description' => 'Create a customer ticket through the native API with its ordinary rules, assignment, SLA and required-field validation. Optionally provide active priority and ticket type IDs.',
+                'fields' => ['subject' => 'title', 'description' => 'note?', 'priority_id' => 'id?', 'ticket_type_id' => 'id?']],
+            'nexum.tasks.create' => ['permission' => 'task.create', 'pack' => 'projects',
+                'description' => 'Create an internal task owned by the granted customer. Optionally provide a due date, estimated minutes and one initial checklist item per line in checklist_text.',
+                'fields' => ['title' => 'title', 'description' => 'note?', 'checklist_text' => 'nullable_note?',
+                    'due_at' => 'nullable_date?', 'estimated_minutes' => 'task_estimate?']],
             'nexum.tasks.assign' => ['permission' => 'task.assign', 'pack' => 'projects', 'description' => 'Assign a visible task to an active employee by ID. Supply null explicitly to clear its current assignee.', 'fields' => ['task_id' => 'id', 'assigned_to' => 'nullable_id']],
             'nexum.tasks.set_status' => ['permission' => 'task.update', 'pack' => 'projects', 'description' => 'Set the status of a visible task using an active status ID. Use tasks.complete to record actual completion.', 'fields' => ['task_id' => 'id', 'status_id' => 'id']],
-            'nexum.tasks.update_details' => ['permission' => 'task.update', 'pack' => 'projects', 'description' => 'Update the title, description, due date or estimate of one visible client-owned task. Omitted fields retain their values.', 'fields' => ['task_id' => 'id', 'title' => 'title?', 'description' => 'nullable_note?', 'due_at' => 'nullable_date?', 'estimated_minutes' => 'nullable_id?']],
-            'nexum.tasks.complete' => ['permission' => 'task.complete', 'pack' => 'projects', 'description' => 'Complete a visible task using Nexum’s native checklist and dependency rules. For a ticket-owned task, register the required billable time separately before completion.', 'fields' => ['task_id' => 'id']],
+            'nexum.tasks.update_details' => ['permission' => 'task.update', 'pack' => 'projects', 'description' => 'Update the title, description, due date or estimate of one visible client-owned task. Omitted fields retain their values.', 'fields' => ['task_id' => 'id', 'title' => 'title?', 'description' => 'nullable_note?', 'due_at' => 'nullable_date?', 'estimated_minutes' => 'task_estimate?']],
+            'nexum.tasks.complete' => ['permission' => 'task.complete', 'pack' => 'projects',
+                'description' => 'Complete a visible task using Nexum’s native checklist and dependency rules. If a ticket-owned task has no registered time, an active employee with task time access and permission to register time on its parent ticket must record it first using tasks.register_time.',
+                'fields' => ['task_id' => 'id']],
             'nexum.tasks.set_checklist_item' => ['permission' => 'task.update', 'pack' => 'projects', 'description' => 'Set one checklist item checked or unchecked on a visible task. Use the item ID returned by tasks.checklist.', 'fields' => ['task_id' => 'id', 'item_id' => 'id', 'is_checked' => 'boolean']],
             'nexum.opportunities.create' => ['permission' => 'sales.opportunity_manage', 'pack' => 'sales', 'description' => 'Create a sales opportunity for the granted customer and record its initial activity.', 'fields' => ['title' => 'title']],
-            'nexum.tasks.register_time' => ['permission' => 'task.update', 'pack' => 'finance', 'description' => 'Record the executing identity’s own work on one visible customer task with the native time-entry validations and billing rules.', 'fields' => ['task_id' => 'id', 'work_date' => 'date', 'minutes' => 'minutes', 'note' => 'note?']],
+            self::REGISTER_TASK_TIME => ['permission' => 'task.update', 'pack' => 'finance',
+                'description' => 'Record the executing identity’s own work on one visible customer task. For a ticket-owned task, an active employee needs ticket.register_time and a tickets.register_time grant for the parent ticket. Provide rate_key from tickets.time_rate_options and invoice_text for ticket-owned tasks.',
+                'fields' => ['task_id' => 'id', 'work_date' => 'date', 'minutes' => 'minutes', 'note' => 'note?',
+                    'rate_key' => 'ticket_rate_key?', 'invoice_text' => 'ticket_invoice_text?']],
         ] + AgentTicketCommands::definitions() + AgentWorkflowCommands::definitions() + AgentTicketDocumentation::commands() + AgentTicketMailbox::commands() + AgentSalesQuotes::commands()
             + AgentSalesOpportunityTools::commands() + AgentSalesLeadTools::commands() + AgentRiskTools::commands() + AgentEconomyOrders::commands() + AgentManualAssets::commands()
             + AgentCalendarTools::commands() + AgentKnowledgeArticles::commands() + AgentDocumentationRecords::commands()
             + AgentTaskScheduleCommands::definitions() + AgentContacts::commands() + AgentTicketTimeTools::commands() + AgentCommercialCommunication::commands()
             + AgentTicketCosts::commands() + AgentTaskClassification::commands() + AgentSalesQuoteDraftTools::commands()
-            + AgentSalesQuoteConversionPlans::commands();
+            + AgentSalesQuoteConversionPlans::commands() + AgentTicketReadState::commands() + AgentTicketDetailUpdates::commands();
         $result = [];
         foreach ($commands as $name => $command) {
             $result[$name] = $command;
@@ -69,6 +85,18 @@ final class AgentBusinessCommands
             if ($command['pack'] === AgentTicketTimeTools::PACKAGE) {
                 $result[$name.'_receipt']['fields']['scope_id'] = 'id';
                 $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id.';
+            }
+            if ($command['pack'] === AgentTicketReadState::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id. Requires a Nexum API token with tickets.read-state.write.';
+                $result[$name.'_receipt']['nativeAuthorization'] = true;
+                $result[$name.'_receipt']['nativeAbilities'] = $command['nativeAbilities'];
+            }
+            if ($command['pack'] === AgentTicketDetailUpdates::PACKAGE) {
+                $result[$name.'_receipt']['fields']['scope_id'] = 'id';
+                $result[$name.'_receipt']['description'] .= ' Supply the ticket ID as scope_id. Requires a Nexum API token with tickets.update.';
+                $result[$name.'_receipt']['nativeAuthorization'] = true;
+                $result[$name.'_receipt']['nativeAbilities'] = $command['nativeAbilities'];
             }
             if ($command['pack'] === AgentSalesQuoteConversionPlans::PACKAGE) {
                 $result[$name.'_receipt']['fields']['scope_id'] = 'id';
@@ -103,13 +131,28 @@ final class AgentBusinessCommands
         $taskClassification = $operation === AgentTaskClassification::WRITE;
         $quoteTemplate = $operation === AgentSalesQuoteDraftTools::APPLY;
         $quoteConversion = $operation === AgentSalesQuoteConversionPlans::WRITE;
+        $ticketReadState = isset(AgentTicketReadState::commands()[$operation]);
+        $ticketDetails = $operation === AgentTicketDetailUpdates::UPDATE;
+        if ($ticketReadState) {
+            $readTicket = AgentTicketReadState::scope($request, $principal, $name, $operation, $client,
+                (int) ($reading ? $args['scope_id'] : $args['ticket_id']));
+        }
         $receipt = DB::table('mcp_operation_receipts')->where('principal_id', $principal->id)
             ->where('tool', $operation)->where('idempotency_key', $key)->first();
+        if ($ticketDetails && ($reading || $receipt)) {
+            AgentTicketDetailUpdates::authorize($request, $principal, $name, $client, (int) ($reading ? $args['scope_id'] : $args['ticket_id']));
+        }
         if ($reading) {
             if (! $receipt || (int) $receipt->client_id !== $client || (isset($args['scope_id']) && (int) $receipt->scope_object_id !== (int) $args['scope_id'])) {
                 return ['status' => 'not_found'];
             }
             $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            if ($operation === self::REGISTER_TASK_TIME) {
+                $result = self::taskTimeReceipt($request, $principal, $receipt, $result);
+            }
+            if ($ticketReadState) {
+                AgentTicketReadState::checkReceipt($readTicket, $operation, $result);
+            }
             if ($mail) {
                 AgentTicketMailbox::checkReceipt($principal, $receipt, $result, $request);
             }
@@ -143,7 +186,7 @@ final class AgentBusinessCommands
                 AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
             }
             if ($ticketTime) {
-                AgentTicketTimeTools::receiptScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
+                AgentTicketTimeTools::assertScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
             }
             if ($commercialUpdate) {
                 AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
@@ -172,11 +215,22 @@ final class AgentBusinessCommands
         ksort($args);
         $fingerprint = hash('sha256', json_encode($args, JSON_THROW_ON_ERROR));
         if ($receipt) {
-            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate || $quoteConversion)
+            if ($ticketDetails) {
+                abort_unless((int) $receipt->client_id === $client && (int) $receipt->scope_object_id === (int) $args['ticket_id'], 404);
+            }
+            abort_if(($risk || $calendar || $scheduleConfig || $commercialUpdate || $contact || $ticketTime || $ticketReadState || $operation === self::REGISTER_TASK_TIME
+                || $communicationPreview || $ticketCost || $taskClassification || $quoteTemplate || $quoteConversion)
                 && (int) $receipt->client_id !== $client, 404);
+            $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            if ($operation === self::REGISTER_TASK_TIME) {
+                $result = self::taskTimeReceipt($request, $principal, $receipt, $result);
+            }
             abort_unless(hash_equals($receipt->fingerprint, $fingerprint), 409);
 
-            $result = json_decode($receipt->result, true, flags: JSON_THROW_ON_ERROR);
+            if ($ticketReadState) {
+                AgentTicketReadState::checkReceipt($readTicket, $operation, $result);
+            }
+
             if ($mail) {
                 AgentTicketMailbox::checkReceipt($principal, $receipt, $result, $request);
             }
@@ -210,7 +264,7 @@ final class AgentBusinessCommands
                 AgentContacts::receiptScope($request, $principal, $name, $operation, $client, (int) $result['object_id']);
             }
             if ($ticketTime) {
-                AgentTicketTimeTools::receiptScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
+                AgentTicketTimeTools::assertScope($request, $principal, $name, $client, (int) $receipt->scope_object_id);
             }
             if ($commercialUpdate) {
                 AgentSalesOpportunityTools::currentOpportunity($client, (int) $receipt->scope_object_id);
@@ -239,6 +293,10 @@ final class AgentBusinessCommands
         $customer = Client::query()->findOrFail($client);
         if ($communicationPreview) {
             [$object, $deliveryState] = AgentCommercialCommunication::preview($args, $request);
+        } elseif ($ticketReadState) {
+            [$object, $readState] = AgentTicketReadState::execute($name, $args, $request, $readTicket);
+        } elseif ($ticketDetails) {
+            $object = AgentNativeOrganizationExecutor::updateTicketDetails($request, $principal, $args);
         } elseif ($ticketCost) {
             [$object, $costState] = AgentTicketCosts::execute($name, $args, $request);
         } elseif ($taskClassification) {
@@ -302,7 +360,9 @@ final class AgentBusinessCommands
                 'nexum.opportunities.reopen' => app(\App\Modules\Sales\Actions\ReopenSalesOpportunity::class)->handle($opportunity, $args['status'], $actor),
             };
         } elseif ($name === 'nexum.tasks.create') {
-            $object = app(StoreTask::class)->handle($args, $actor, $customer);
+            $payload = app(TaskApiPayload::class)->prepare($request, $args, $customer);
+            Validator::make($payload, ['checklist.*.title' => ['string', 'max:255']])->validate();
+            $object = app(StoreTask::class)->handle($payload, $actor, $customer);
         } elseif ($name === 'nexum.opportunities.create') {
             $object = app(StoreSalesOpportunity::class)->handle($args, $actor);
         } else {
@@ -321,16 +381,29 @@ final class AgentBusinessCommands
                     abort_if($payload === [], 422, 'Specify one or more task details to update.');
                 } elseif ($name === 'nexum.tasks.complete') {
                     if (! $task->completed_at && $task->owner instanceof Ticket && (int) $task->timeEntries()->sum('minutes') === 0) {
-                        throw \Illuminate\Validation\ValidationException::withMessages(['task' => 'Register the required ticket time before completing this task.']);
+                        $message = 'An active employee with ticket.register_time must record time before this Ticket task can be completed.';
+                        throw new \Illuminate\Http\Exceptions\HttpResponseException(response()->json([
+                            'code' => 'ticket_task_time_required', 'message' => $message, 'errors' => ['task' => [$message]],
+                        ], 422)->header('Cache-Control', 'no-store'));
                     }
                 } elseif ($name === 'nexum.tasks.set_checklist_item') {
                     $parameters['item'] = $task->checklistItems()->findOrFail($args['item_id']);
                     unset($payload['item_id']);
-                } elseif ($name === 'nexum.tasks.register_time') {
+                } elseif ($name === self::REGISTER_TASK_TIME) {
+                    if ($task->owner instanceof Ticket) {
+                        $ticketTimeParentId = (int) $task->owner->id;
+                        AgentTicketTimeTools::assertScope($request, $principal, AgentTicketTimeTools::REGISTER, $client, $ticketTimeParentId);
+                    }
                     $payload['idempotency_key'] = 'mcp:'.hash('sha256', $principal->id.':'.$key);
                 }
             } else {
                 abort_unless($name === 'nexum.tickets.create', 404);
+                // Keep the selected references active through the native validation and creation transaction.
+                foreach (['priority_id' => TicketPriority::class, 'ticket_type_id' => TicketType::class] as $field => $model) {
+                    if (isset($payload[$field]) && ! $model::query()->where('is_active', true)->lockForUpdate()->find($payload[$field])) {
+                        throw ValidationException::withMessages([$field => 'Select an active ticket option.']);
+                    }
+                }
                 $handler = [app(TicketController::class), 'store'];
             }
             $sub = clone $request;
@@ -354,6 +427,12 @@ final class AgentBusinessCommands
         }
         if ($mail) {
             $result['data'] = $mailState;
+        }
+        if ($ticketReadState) {
+            $result['data'] = $readState;
+        }
+        if ($ticketDetails) {
+            $result['data'] = ['revision' => AgentTicketCommands::revision($object)];
         }
         if ($communicationPreview) {
             $result['data'] = $deliveryState;
@@ -385,10 +464,30 @@ final class AgentBusinessCommands
                 ?? $args['calendar_event_id'] ?? $args['article_id'] ?? $args['documentation_id']
                 ?? $args['template_schedule_id'] ?? $args['template_id'] ?? $args['contract_id'] ?? null,
         };
+        $storedResult = isset($ticketTimeParentId) ? $result + ['ticket_time_parent_id' => $ticketTimeParentId] : $result;
         DB::table('mcp_operation_receipts')->insert(['id' => $result['receipt_id'], 'principal_id' => $principal->id, 'tool' => $operation,
-            'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($result, JSON_THROW_ON_ERROR),
+            'idempotency_key' => $key, 'fingerprint' => $fingerprint, 'client_id' => $client, 'result' => json_encode($storedResult, JSON_THROW_ON_ERROR),
             'correlation_id' => $correlation, 'task_reference' => $taskReference, 'scope_object_id' => $scope, 'created_at' => now(), 'updated_at' => now()]);
 
         return $risk ? AgentRiskTools::publicResult($result) : $result;
+    }
+
+    private static function taskTimeReceipt(Request $request, stdClass $principal, stdClass $receipt, array $result): array
+    {
+        if (! isset($result['ticket_time_parent_id'])) {
+            return $result;
+        }
+
+        $client = (int) $receipt->client_id;
+        $taskId = (int) $receipt->scope_object_id;
+        $ticket = (int) $result['ticket_time_parent_id'];
+        abort_unless(AgentAccessIdentity::allows($principal, self::REGISTER_TASK_TIME, $client, $taskId), 403);
+        $task = Task::query()->where('client_id', $client)->lockForUpdate()->findOrFail($taskId);
+        app(TaskApiScope::class)->assert($task, $request->user());
+        abort_unless($task->owner instanceof Ticket && (int) $task->owner->id === $ticket, 404);
+        AgentTicketTimeTools::assertScope($request, $principal, AgentTicketTimeTools::REGISTER, $client, $ticket);
+        unset($result['ticket_time_parent_id']);
+
+        return $result;
     }
 }

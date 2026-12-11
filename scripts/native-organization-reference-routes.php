@@ -14,6 +14,7 @@ return static function (iterable $registered): array {
         'task-settings.update' => ['task-settings', ['PUT']],
         'task-settings.context' => ['task-settings/context/{catalog}', ['GET']],
         'task-settings.initialize' => ['task-settings/initialize', ['POST']],
+        'task-settings.history' => ['task-settings/history', ['GET']],
         'ticket-settings.show' => ['ticket-settings', ['GET']],
         'ticket-settings.solution' => ['ticket-settings/solution-policy', ['PUT']],
         'ticket-settings.portal' => ['ticket-settings/portal-policy', ['PUT']],
@@ -163,9 +164,15 @@ return static function (iterable $registered): array {
         if (count($permissions) !== 1 || $permissions[0] === '' || ! $abilities || in_array('', $abilities, true)) {
             throw new LogicException('Native reference authority changed: '.$name);
         }
+        if ($name === 'task-settings.history' && ($permissions !== ['task.manage_settings'] || $abilities !== ['tasks.settings.read'])) {
+            throw new LogicException('Task settings history authority changed');
+        }
         foreach ($methods as $method) {
             $row = ['method' => $method, 'path' => '/'.$route->uri(), 'routeName' => $route->getName(),
                 'action' => $action, 'permission' => $permissions[0], 'nativeAbilities' => $abilities];
+            if ($name === 'task-settings.history') {
+                $row['principalKinds'] = ['employee'];
+            }
             if ($module === 'Taxonomy') {
                 $row['principalKinds'] = ['employee', 'agent'];
                 if ($method === 'PUT') {
