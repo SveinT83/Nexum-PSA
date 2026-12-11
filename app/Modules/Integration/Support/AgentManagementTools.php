@@ -3,6 +3,7 @@
 namespace App\Modules\Integration\Support;
 
 use App\Modules\Integration\Controllers\Api\V1\AgentAccessRequestController;
+use App\Modules\Integration\Controllers\Api\V1\AgentBootstrapOrderController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,6 +21,12 @@ final class AgentManagementTools
         $uuid = ['type' => 'string', 'format' => 'uuid'];
 
         return [
+            'nexum.access.request_identity' => ['Record a request to create a new agent identity in your department. Requires integration.mcp.request. Reuse the request UUID on retry. The separate decision does not issue a token.',
+                ['request_id' => $uuid, 'agent_id' => $uuid, 'display_name' => ['type' => 'string', 'maxLength' => 120],
+                    'email' => ['type' => 'string', 'format' => 'email', 'maxLength' => 254], 'task_reference' => ['type' => 'string', 'pattern' => '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$']]],
+            'nexum.access.identity_order' => ['Read a visible identity order, its expiry and its independent decision.', ['request_id' => $uuid]],
+            'nexum.access.approve_identity' => ['Approve an identity order in your department with integration.mcp.approve. The separate provisioning service must execute account creation.', ['request_id' => $uuid]],
+            'nexum.access.reject_identity' => ['Reject an undecided identity order in your department with integration.mcp.approve. The decision is final for this request.', ['request_id' => $uuid]],
             'nexum.access.packages' => ['Read available role packages and their tool permissions.', []],
             'nexum.access.request' => ['Request a grant or revocation on one customer. Specify tool_name to select an individual tool. Add object_id to restrict it to one supported record. A write includes its receipt. Reuse the same request UUID on retry.',
                 ['request_id' => $uuid, 'target_id' => $uuid, 'package' => ['type' => 'string', 'maxLength' => 48], 'client_id' => ['type' => 'integer', 'minimum' => 1],
@@ -43,6 +50,11 @@ final class AgentManagementTools
         $result = [];
         foreach (self::definitions() as $name => [$description,$fields]) {
             $allowed = match ($name) {
+                'nexum.access.request_identity' => filled($principal->department) && in_array($principal->kind, ['agent', 'employee'], true)
+                    && $request->user()->checkPermissionTo('integration.mcp.request', 'web'),
+                'nexum.access.approve_identity', 'nexum.access.reject_identity' => filled($principal->department) && $principal->kind === 'approver'
+                    && $request->user()->checkPermissionTo('integration.mcp.approve', 'web'),
+                'nexum.access.identity_order' => filled($principal->department) && in_array($principal->kind, ['agent', 'employee', 'approver'], true),
                 'nexum.access.request', 'nexum.access.request_deactivation', self::REQUEST_ORGANIZATION => in_array($principal->kind, ['employee', 'agent'], true)
                     && $request->user()->checkPermissionTo('integration.mcp.request', 'web'),
                 'nexum.access.approve' => $principal->kind === 'approver' && $request->user()->checkPermissionTo('integration.mcp.approve', 'web'),
@@ -60,12 +72,12 @@ final class AgentManagementTools
 
     public static function contract(string $name, string $description, array $fields): array
     {
-        $optional = $name === self::REQUEST_ORGANIZATION ? ['grant_expires_at'] : ['after', 'tool_name', 'object_id'];
+        $optional = $name === self::REQUEST_ORGANIZATION ? ['grant_expires_at'] : ['after', 'tool_name', 'object_id', 'email'];
 
         return ['name' => $name, 'description' => $description, 'inputSchema' => ['type' => 'object', 'properties' => (object) $fields,
             'required' => array_values(array_diff(array_keys($fields), $optional)), 'additionalProperties' => false],
-            'annotations' => ['readOnlyHint' => in_array($name, ['nexum.access.packages', 'nexum.access.status', 'nexum.access.identities', 'nexum.access.assignments', self::ORGANIZATION_ASSIGNMENTS], true),
-                'destructiveHint' => $name === 'nexum.access.apply', 'idempotentHint' => true, 'openWorldHint' => false]];
+            'annotations' => ['readOnlyHint' => in_array($name, ['nexum.access.identity_order', 'nexum.access.packages', 'nexum.access.status', 'nexum.access.identities', 'nexum.access.assignments', self::ORGANIZATION_ASSIGNMENTS], true),
+                'destructiveHint' => in_array($name, ['nexum.access.apply', 'nexum.access.reject_identity'], true), 'idempotentHint' => true, 'openWorldHint' => false]];
     }
 
     public static function execute(Request $request, string $tool, stdClass $principal): JsonResponse
@@ -77,7 +89,7 @@ final class AgentManagementTools
         $keys = $contract['inputSchema']['required'];
         abort_if(array_diff(array_keys($args), array_keys((array) $contract['inputSchema']['properties'])) || array_diff($keys, array_keys($args)), 422);
         $sub = clone $request;
-        $sub->setJson(new InputBag(in_array($tool, ['nexum.access.request', 'nexum.access.request_deactivation', self::REQUEST_ORGANIZATION], true) ? $args : []));
+        $sub->setJson(new InputBag(in_array($tool, ['nexum.access.request_identity', 'nexum.access.request', 'nexum.access.request_deactivation', self::REQUEST_ORGANIZATION], true) ? $args : []));
         $correlation = $request->header('X-Correlation-ID');
         abort_unless(Str::isUuid($correlation), 422);
         $task = $request->input('task_reference');
@@ -95,6 +107,10 @@ final class AgentManagementTools
         }
 
         return match ($tool) {
+            'nexum.access.request_identity' => app(AgentBootstrapOrderController::class)->store($sub),
+            'nexum.access.identity_order' => app(AgentBootstrapOrderController::class)->show($sub, $args['request_id']),
+            'nexum.access.approve_identity' => app(AgentBootstrapOrderController::class)->decide($sub, $args['request_id'], 'approve'),
+            'nexum.access.reject_identity' => app(AgentBootstrapOrderController::class)->decide($sub, $args['request_id'], 'reject'),
             'nexum.access.packages' => $controller->packages($sub),
             'nexum.access.request' => $controller->store($sub),
             self::REQUEST_ORGANIZATION => $controller->storeOrganization($sub),

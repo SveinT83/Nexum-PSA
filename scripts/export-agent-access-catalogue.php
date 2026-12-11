@@ -99,8 +99,8 @@ foreach (AgentManagementTools::definitions() as $name => [$description, $fields]
     $tools[$name] = AgentManagementTools::contract($name, $description, $fields) + [
         'package' => 'access',
         'domainPermission' => match ($name) {
-            'nexum.access.request', 'nexum.access.request_deactivation', AgentManagementTools::REQUEST_ORGANIZATION => 'integration.mcp.request',
-            'nexum.access.approve' => 'integration.mcp.approve',
+            'nexum.access.request_identity', 'nexum.access.request', 'nexum.access.request_deactivation', AgentManagementTools::REQUEST_ORGANIZATION => 'integration.mcp.request',
+            'nexum.access.approve_identity', 'nexum.access.reject_identity', 'nexum.access.approve' => 'integration.mcp.approve',
             'nexum.access.apply', 'nexum.access.assignments', 'nexum.access.identities', AgentManagementTools::ORGANIZATION_ASSIGNMENTS => 'integration.mcp.provision',
             default => 'Bound identity with request-level visibility checks',
         },

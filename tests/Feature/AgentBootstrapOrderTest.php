@@ -79,6 +79,27 @@ class AgentBootstrapOrderTest extends TestCase
         $this->assertDatabaseCount('mcp_tool_grants', 0);
     }
 
+    public function test_management_tools_expose_role_filtered_orders_and_dispatch_the_same_receipt(): void
+    {
+        $employee = $this->caller('employee', 'Service');
+        $approver = $this->caller('approver', 'Service');
+        $order = $this->order();
+        $tools = '/api/v1/agent-access/tools/nexum.access.';
+        $employee['X-Correlation-ID'] = (string) Str::uuid();
+        $approver['X-Correlation-ID'] = (string) Str::uuid();
+        $names = $this->getJson('/api/v1/agent-access/catalogue', $employee)->assertOk()->json('tools');
+        $this->assertContains('nexum.access.request_identity', array_column($names, 'name'));
+        $this->assertNotContains('nexum.access.approve_identity', array_column($names, 'name'));
+        $receipt = $this->postJson($tools.'request_identity', ['arguments' => $order], $employee)->assertOk()->json();
+        $ref = ['arguments' => ['request_id' => $order['request_id']]];
+        $this->assertSame($receipt, $this->postJson($tools.'identity_order', $ref, $employee)->assertOk()->json());
+        $this->postJson($tools.'approve_identity', $ref, $employee)->assertForbidden();
+        Auth::forgetGuards();
+        $this->postJson($tools.'reject_identity', $ref, $approver)->assertOk()->assertJsonPath('decision', 'reject');
+        $this->postJson($tools.'approve_identity', $ref, $approver)->assertConflict();
+        $this->assertDatabaseMissing('mcp_principals', ['id' => $order['agent_id']]);
+    }
+
     public function test_database_preserves_the_approved_subject_and_the_decision(): void
     {
         $requester = $this->caller('employee', 'Service');
