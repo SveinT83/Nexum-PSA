@@ -28855,6 +28855,15 @@
                         }
                     },
                     {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "Balance revision returned for the selected contract_item_id and work_date. Preserve the original If-Match value and Idempotency-Key on an identical retry.",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
                         "name": "Idempotency-Key",
                         "in": "header",
                         "required": true,
