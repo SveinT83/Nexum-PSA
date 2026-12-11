@@ -263,6 +263,12 @@ final class AgentAccessRequestController extends Controller
                 } elseif ($row->operation === 'deactivate') {
                     abort_unless($target->kind === 'agent' && $row->client_id === null && $row->package === 'access', 409);
                     DB::table('mcp_principals')->where('id', $target->id)->update(['disabled_at' => now(), 'updated_at' => now()]);
+                    $agent = User::query()->whereKey($target->user_id)->lockForUpdate()->first();
+                    if ($agent && $agent->isSystemActor() && $agent->isDisabled()
+                        && $agent->system_actor_key === 'agentkontoret:'.$target->id) {
+                        $credential = $agent->tokens()->whereKey($target->personal_access_token_id)->lockForUpdate()->first();
+                        $credential?->delete();
+                    }
                 } else {
                     $this->applyCustomer($row, $target, $snapshot);
                 }
